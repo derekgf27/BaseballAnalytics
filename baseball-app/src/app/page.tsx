@@ -4,16 +4,12 @@ import {
   canSeeAnalystPortal,
   canSeeCoachPortal,
 } from "@/lib/auth/roles";
+import { isAuthEnforced } from "@/lib/auth/flags";
 import { getSessionWithRole } from "@/lib/auth/session";
 import { SidebarAuthSession } from "@/components/auth/SidebarAuthSession";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { APP_NAME, APP_TAGLINE } from "@/lib/appBrand";
 import { DemoTourPanel } from "@/components/demo/DemoTourPanel";
-
-function isAuthEnforced(): boolean {
-  if (process.env.AUTH_DISABLED === "true") return false;
-  return process.env.AUTH_REQUIRED === "true";
-}
 
 export default async function Home() {
   const authOn = isAuthEnforced();
@@ -26,16 +22,7 @@ export default async function Home() {
     <div className="home-page flex min-h-screen flex-col bg-[var(--bg-base)]">
       <div className="relative z-10 flex items-center justify-end gap-3 px-4 pt-4 sm:px-6">
         <ThemeToggle variant="bar" />
-        {authOn && session ? (
-          <SidebarAuthSession variant="bar" />
-        ) : !authOn ? (
-          <Link
-            href="/login"
-            className="text-sm font-medium text-[var(--accent)] hover:underline"
-          >
-            Sign in
-          </Link>
-        ) : null}
+        {authOn && session ? <SidebarAuthSession variant="bar" /> : null}
       </div>
 
       <header className="shrink-0 py-8 text-center sm:py-10">

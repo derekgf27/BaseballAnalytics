@@ -1,7 +1,9 @@
+import { redirect } from "next/navigation";
 import { LoginForm } from "./LoginForm";
 import { LoginStadiumLights } from "./LoginStadiumLights";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { APP_NAME, APP_TAGLINE } from "@/lib/appBrand";
+import { isAuthEnforced } from "@/lib/auth/flags";
 
 export const metadata = {
   title: `Sign in · ${APP_NAME}`,
@@ -12,6 +14,10 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
+  if (!isAuthEnforced()) {
+    redirect("/");
+  }
+
   const sp = await searchParams;
   const nextPath = sp.next && sp.next.startsWith("/") ? sp.next : "/";
   const err = sp.error;

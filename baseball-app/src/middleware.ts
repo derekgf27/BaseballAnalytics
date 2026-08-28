@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isEmailAllowed } from "@/lib/auth/allowlist";
+import { isAuthEnforced } from "@/lib/auth/flags";
 import { resolveUserRoleForMiddleware } from "@/lib/auth/profile";
 import { isPathAllowedForRole, resolvePostLoginPath, type AppRole } from "@/lib/auth/roles";
 
@@ -21,12 +22,6 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null
   }
 }
 
-/** When false, anyone can use the app without signing in (default). Set AUTH_REQUIRED=true to enforce login. */
-function isAuthEnforced(): boolean {
-  if (process.env.AUTH_DISABLED === "true") return false;
-  return process.env.AUTH_REQUIRED === "true";
-}
-
 function isPublicPath(pathname: string): boolean {
   if (pathname === "/login") return true;
   if (pathname.startsWith("/auth/callback")) return true;
@@ -39,6 +34,9 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   if (!isAuthEnforced()) {
+    if (pathname === "/login") {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
     return NextResponse.next();
   }
 

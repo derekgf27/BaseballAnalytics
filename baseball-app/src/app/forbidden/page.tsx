@@ -14,7 +14,7 @@ export default async function ForbiddenPage({
 }) {
   const sp = await searchParams;
   const session = await getSessionWithRole();
-  const homeHref = session ? defaultHomePathForRole(session.role) : "/login";
+  const homeHref = session ? defaultHomePathForRole(session.role) : "/";
 
   const message =
     sp.error === "no_role"
@@ -42,7 +42,7 @@ export default async function ForbiddenPage({
           href={homeHref}
           className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--neo-border)] bg-[var(--neo-bg-base)] px-5 text-sm font-semibold text-[var(--neo-accent)] transition hover:bg-[var(--bg-elevated)]"
         >
-          {session ? "Go to your portal" : "Sign in"}
+          {session ? "Go to your portal" : "Go home"}
         </Link>
       </div>
     </div>

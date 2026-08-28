@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isAuthEnforced } from "@/lib/auth/flags";
 import { resolveUserRole } from "@/lib/auth/profile";
 import { canSeeAnalystPortal, type AppRole } from "@/lib/auth/roles";
 import { assertDemoWritable } from "@/lib/demoMode";
@@ -8,11 +9,6 @@ export class AuthError extends Error {
     super(message);
     this.name = "AuthError";
   }
-}
-
-function isAuthEnforced(): boolean {
-  if (process.env.AUTH_DISABLED === "true") return false;
-  return process.env.AUTH_REQUIRED === "true";
 }
 
 async function requireSignedInRole(): Promise<{ userId: string; role: AppRole }> {

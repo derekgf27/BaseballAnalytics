@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isAuthEnforced } from "@/lib/auth/flags";
 import { fetchUserProfile, resolveUserRole } from "@/lib/auth/profile";
 import type { AppRole } from "@/lib/auth/roles";
 import type { User } from "@supabase/supabase-js";
@@ -9,11 +10,6 @@ export type SessionWithRole = {
   username: string | null;
   displayName: string | null;
 };
-
-function isAuthEnforced(): boolean {
-  if (process.env.AUTH_DISABLED === "true") return false;
-  return process.env.AUTH_REQUIRED === "true";
-}
 
 /** Signed-in user + role for server components and server actions. */
 export async function getSessionWithRole(): Promise<SessionWithRole | null> {

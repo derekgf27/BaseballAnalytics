@@ -1,12 +1,8 @@
+import { isAuthEnforced } from "@/lib/auth/flags";
 import { fetchUserProfile, resolveUserRole } from "@/lib/auth/profile";
 import { displayUsername } from "@/lib/auth/username";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AuthSessionPanel, type SidebarPortal } from "./AuthSessionPanel";
-
-function isAuthEnforced(): boolean {
-  if (process.env.AUTH_DISABLED === "true") return false;
-  return process.env.AUTH_REQUIRED === "true";
-}
 
 /** Sidebar footer: exit link plus signed-in profile when auth is enforced. */
 export async function SidebarAuthSession({
