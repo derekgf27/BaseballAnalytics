@@ -1,7 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { paErrorFielderIds } from "@/lib/record/recordPaFielding";
 import type { PlateAppearance } from "@/lib/types";
-import { isDemoId } from "../mockData";
 import { fetchAllRowsByIds } from "./paginate";
 
 export async function getSupabase() {
@@ -13,7 +12,7 @@ export async function fetchFieldingErrorCountsForPlayers(
   supabase: NonNullable<Awaited<ReturnType<typeof getSupabase>>>,
   playerIds: string[]
 ): Promise<Record<string, number>> {
-  const clean = [...new Set(playerIds.filter((id) => !isDemoId(id)))];
+  const clean = [...new Set(playerIds)];
   if (clean.length === 0) return {};
   const cleanSet = new Set(clean);
   type Row = Pick<PlateAppearance, "id" | "error_fielder_id" | "error_fielder_ids">;

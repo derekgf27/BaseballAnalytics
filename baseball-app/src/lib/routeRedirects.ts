@@ -32,8 +32,8 @@ export const SHORTLINK_REDIRECTS: { source: string; destination: string; permane
   { source: "/charts", destination: "/analyst/charts", permanent: false },
   { source: "/analyst/reports", destination: "/reports", permanent: false },
   { source: "/lineup", destination: "/analyst/lineup", permanent: false },
-  { source: "/run-expectancy", destination: "/analyst/insights", permanent: false },
-  { source: "/analyst/run-expectancy", destination: "/analyst/insights", permanent: false },
+  { source: "/run-expectancy", destination: "/analyst", permanent: false },
+  { source: "/analyst/run-expectancy", destination: "/analyst", permanent: false },
   { source: "/dashboard", destination: "/analyst", permanent: false },
 
   // Coach (sidebar: CoachNav.tsx — "Today" is `/coach`)

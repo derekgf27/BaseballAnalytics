@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { isDemoId } from "@/lib/db/mockData";
 import { dataEditBlockedMessage } from "@/lib/demoMode";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { FlashMessage } from "@/components/shared/FlashMessage";
@@ -93,21 +92,26 @@ export function RosterPageClient({
   const { message, dismissing: messageDismissing, show: showFlash } = useFlashMessage();
   const [supabaseStatus, setSupabaseStatus] = useState<SupabaseStatus>("loading");
   const [deleteTarget, setDeleteTarget] = useState<Player | null>(null);
-  const [deletePreview, setDeletePreview] = useState<PlayerDeletionPreview | null>(null);
+  /** Deletion preview, tagged with the player it was loaded for (stale results are ignored). */
+  const [deletePreviewFor, setDeletePreviewFor] = useState<{
+    id: string;
+    preview: PlayerDeletionPreview | null;
+  } | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [bulkSelectMode, setBulkSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkDeletePreview, setBulkDeletePreview] = useState<
-    { id: string; preview: PlayerDeletionPreview | null }[] | null
-  >(null);
+  /** Bulk deletion preview, tagged with the selection it was loaded for. */
+  const [bulkDeletePreviewFor, setBulkDeletePreviewFor] = useState<{
+    key: string;
+    rows: { id: string; preview: PlayerDeletionPreview | null }[];
+  } | null>(null);
   const [bulkDeletePending, setBulkDeletePending] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortKey, setSortKey] = useState<RosterSortKey>("name");
   const [sortDir, setSortDir] = useState<RosterSortDir>("asc");
 
-  const checkSupabaseStatus = () => {
-    setSupabaseStatus("loading");
+  const fetchSupabaseStatus = () => {
     fetch("/api/supabase-status")
       .then((res) => res.json())
       .then((body) => {
@@ -121,13 +125,20 @@ export function RosterPageClient({
       });
   };
 
-  useEffect(() => {
-    checkSupabaseStatus();
-  }, []);
+  const checkSupabaseStatus = () => {
+    setSupabaseStatus("loading");
+    fetchSupabaseStatus();
+  };
 
-  useEffect(() => {
+  // Status starts as "loading"; check once on mount.
+  useEffect(fetchSupabaseStatus, []);
+
+  // Take fresh server data after router.refresh() (adjusted during render).
+  const [prevInitialPlayers, setPrevInitialPlayers] = useState(initialPlayers);
+  if (initialPlayers !== prevInitialPlayers) {
+    setPrevInitialPlayers(initialPlayers);
     setPlayers(initialPlayers);
-  }, [initialPlayers]);
+  }
 
   const playerFormOpen = showAddForm || editingPlayer != null;
 
@@ -161,18 +172,18 @@ export function RosterPageClient({
   }, [canEdit, playerFormOpen]);
 
   useEffect(() => {
-    if (!deleteTarget?.id) {
-      setDeletePreview(null);
-      return;
-    }
+    const id = deleteTarget?.id;
+    if (!id) return;
     let cancelled = false;
-    void getPlayerDeletionPreviewAction(deleteTarget.id).then((p) => {
-      if (!cancelled) setDeletePreview(p);
+    void getPlayerDeletionPreviewAction(id).then((preview) => {
+      if (!cancelled) setDeletePreviewFor({ id, preview });
     });
     return () => {
       cancelled = true;
     };
   }, [deleteTarget?.id]);
+  const deletePreview =
+    deleteTarget?.id && deletePreviewFor?.id === deleteTarget.id ? deletePreviewFor.preview : null;
 
   /** When viewing an opponent roster (?opponentTeam=), only list players tagged with that opponent — not your full club. */
   const opponentFilterKey = defaultOpponentTeam?.trim() ? opponentNameKey(defaultOpponentTeam.trim()) : null;
@@ -202,7 +213,7 @@ export function RosterPageClient({
   }, [playersSorted, searchQuery]);
 
   const selectablePlayers = useMemo(
-    () => playersFiltered.filter((p) => !isDemoId(p.id)),
+    () => playersFiltered,
     [playersFiltered]
   );
 
@@ -213,7 +224,6 @@ export function RosterPageClient({
     setBulkSelectMode(false);
     setSelectedIds(new Set());
     setBulkDeleteOpen(false);
-    setBulkDeletePreview(null);
   };
 
   const togglePlayerSelected = (id: string) => {
@@ -233,19 +243,19 @@ export function RosterPageClient({
     setSelectedIds(new Set(selectablePlayers.map((p) => p.id)));
   };
 
+  const bulkSelectionKey = bulkDeleteOpen && selectedIds.size > 0 ? [...selectedIds].sort().join(",") : null;
   useEffect(() => {
-    if (!bulkDeleteOpen || selectedIds.size === 0) {
-      setBulkDeletePreview(null);
-      return;
-    }
+    if (!bulkSelectionKey) return;
     let cancelled = false;
-    void getBulkPlayerDeletionPreviewAction([...selectedIds]).then((rows) => {
-      if (!cancelled) setBulkDeletePreview(rows);
+    void getBulkPlayerDeletionPreviewAction(bulkSelectionKey.split(",")).then((rows) => {
+      if (!cancelled) setBulkDeletePreviewFor({ key: bulkSelectionKey, rows });
     });
     return () => {
       cancelled = true;
     };
-  }, [bulkDeleteOpen, selectedIds]);
+  }, [bulkSelectionKey]);
+  const bulkDeletePreview =
+    bulkSelectionKey && bulkDeletePreviewFor?.key === bulkSelectionKey ? bulkDeletePreviewFor.rows : null;
 
   const bulkDeleteDescription = useMemo(() => {
     if (!bulkDeleteOpen || selectedIds.size === 0) return "";
@@ -581,7 +591,7 @@ export function RosterPageClient({
         <ul className="space-y-2">
           {playersFiltered.map((p) => {
             const handsLine = rosterBatsThrowsSummary(p);
-            const selectable = canEdit && !isDemoId(p.id);
+            const selectable = canEdit;
             const isSelected = selectedIds.has(p.id);
             return (
             <li
@@ -618,14 +628,9 @@ export function RosterPageClient({
                     {PLAYER_ROSTER_STATUS_LABELS[resolveRosterStatus(p)]}
                   </span>
                 )}
-                {isDemoId(p.id) && (
-                  <span className="rounded px-2 py-0.5 text-xs" style={{ background: "var(--warning-dim)", color: "var(--warning)" }}>
-                    Demo
-                  </span>
-                )}
               </div>
               <div className="flex flex-wrap gap-2">
-                {canEdit && !isDemoId(p.id) && (
+                {canEdit && (
                   <button
                     type="button"
                     onClick={() => {
@@ -643,7 +648,7 @@ export function RosterPageClient({
                 >
                   Profile
                 </Link>
-                {canEdit && !isDemoId(p.id) && !bulkSelectMode && (
+                {canEdit && !bulkSelectMode && (
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(p)}

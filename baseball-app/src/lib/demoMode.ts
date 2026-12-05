@@ -3,19 +3,11 @@
  * Set NEXT_PUBLIC_DEMO_MODE=true on the demo Vercel project.
  */
 
-import { isDemoId } from "@/lib/db/mockData";
-
 export const DEMO_READ_ONLY_MESSAGE =
   "Portfolio demo is read-only. Deploy your own instance to save changes.";
 
 export function isDemoMode(): boolean {
   return process.env.NEXT_PUBLIC_DEMO_MODE === "true";
-}
-
-/** True in portfolio demo mode or for legacy demo-* entity ids. */
-export function isEntityReadOnly(id?: string | null): boolean {
-  if (isDemoMode()) return true;
-  return id != null && isDemoId(id);
 }
 
 /** True when Supabase is connected and the app is not in read-only demo mode. */

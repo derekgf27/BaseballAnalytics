@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { PlayersToWatchCard } from "@/components/analyst/PlayersToWatchCard";
 import { getCachedGames, getCachedPlayers } from "@/lib/db/cachedQueries";
@@ -12,6 +12,8 @@ import { selectPlayersToWatch } from "@/lib/playersToWatch";
 import { computeTeamRecordFromGames, formatTeamRecordString, isGameFinalized } from "@/lib/gameRecord";
 import { fmtDecimalNoLeadingZero, fmtPitchDecimal, formatDateMMDDYYYY, formatPPa } from "@/lib/format";
 import { ScheduleCalendarGate } from "./ScheduleCalendarGate";
+import { InsightsPageClient } from "./insights/InsightsPageClient";
+import { fetchInsightsDashboard } from "@/lib/insights";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import type { Game } from "@/lib/types";
 import { teamTodayIsoDate } from "@/lib/teamDate";
@@ -56,6 +58,12 @@ function StatSep() {
 }
 
 /** Opponent label: "vs Team" at home, "@ Team" away. */
+/** Insights section: loaded separately so the stats above render without waiting for it. */
+async function DashboardInsights() {
+  const dashboard = await fetchInsightsDashboard();
+  return <InsightsPageClient dashboard={dashboard} />;
+}
+
 function getOpponentLabel(game: Game): string {
   const opponent = game.our_side === "home" ? game.away_team : game.home_team;
   return game.our_side === "home" ? `vs ${opponent}` : `@ ${opponent}`;
@@ -316,6 +324,16 @@ export default async function AnalystDashboard() {
           <ScheduleCalendarGate games={games} />
         </div>
       </div>
+
+      <Suspense
+        fallback={
+          <p id="insights" className="py-8 text-center text-sm text-[var(--text-muted)]">
+            Loading insights…
+          </p>
+        }
+      >
+        <DashboardInsights />
+      </Suspense>
     </div>
   );
 }

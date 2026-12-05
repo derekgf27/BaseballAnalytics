@@ -1,5 +1,7 @@
 "use client";
 
+import { analystGameReviewHref, analystRecordHref } from "@/lib/analystRoutes";
+import { isGameFinalized } from "@/lib/gameRecord";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { TeamSprayChart } from "@/components/analyst/TeamSprayChart";
@@ -441,16 +443,10 @@ export function OpponentDetailClient({
                   </span>
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <Link
-                      href={`/analyst/games/${g.id}/log`}
-                      className="font-display inline-flex items-center justify-center rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm font-semibold tracking-wide text-[var(--text)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
-                    >
-                      Log
-                    </Link>
-                    <Link
-                      href={`/analyst/games/${g.id}/review`}
+                      href={isGameFinalized(g) ? analystGameReviewHref(g.id) : analystRecordHref(g.id)}
                       className="font-display inline-flex items-center justify-center rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
                     >
-                      Review
+                      {isGameFinalized(g) ? "Review" : "Record"}
                     </Link>
                   </div>
                 </li>

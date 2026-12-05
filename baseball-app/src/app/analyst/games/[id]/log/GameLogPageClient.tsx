@@ -227,7 +227,7 @@ export function GameLogPageClient({
     <div className="space-y-6 pb-8">
       <header className="space-y-2">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--text)]">
-          Game log
+          Edit plate appearances
         </h1>
         <p className="text-sm text-[var(--text-muted)]">{gameLabel}</p>
         <p className="text-xs text-[var(--text-muted)]">

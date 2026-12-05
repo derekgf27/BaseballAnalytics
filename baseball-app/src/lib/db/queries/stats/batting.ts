@@ -15,7 +15,6 @@ import {
 } from "@/lib/compute/battingStatsWithSplitsFromPas";
 import { buildBattingStatsForVenue, gameOurSideByIdFromGames } from "@/lib/compute/gameVenueSplits";
 import { groupPitchEventsByPaId, mergeContactProfileIntoBattingStats } from "@/lib/compute/contactProfileFromPas";
-import { isDemoId } from "../../mockData";
 import type { BattingStats, BattingStatsWithSplits, Game, PlateAppearance } from "@/lib/types";
 import { getSupabase, fetchFieldingErrorCountsForPlayers } from "../client";
 import { getBaserunningTotalsForPlayerIds } from "../baserunning";
@@ -70,7 +69,7 @@ export async function getBattingStatsForPlayers(
 ): Promise<Record<string, BattingStats>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const cleanIds = playerIds.filter((id) => !isDemoId(id));
+  const cleanIds = playerIds;
 
   // Independent reads — run together.
   const [allPAs, runsRows, brTotals, eCounts, startedByPlayer] = await Promise.all([
@@ -114,7 +113,6 @@ export async function getBattingStatsForPlayers(
 
   const result: Record<string, BattingStats> = {};
   for (const playerId of playerIds) {
-    if (isDemoId(playerId)) continue;
     const pas = byBatter.get(playerId) ?? [];
     const startedGames = startedByPlayer.get(playerId) ?? new Set<string>();
     let stats = battingStatsFromPAs(pas);
@@ -137,7 +135,7 @@ export async function getTeamBattingStats(
 ): Promise<BattingStats | null> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return null;
-  const ids = playerIds.filter((id) => !isDemoId(id));
+  const ids = playerIds;
   if (ids.length === 0) return null;
   const [allPAs, brTotals, eCountsTeam] = await Promise.all([
     getPlateAppearancesByBatters(ids),
@@ -190,7 +188,7 @@ export async function getTeamBattingStatsRisp(
 ): Promise<BattingStats | null> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return null;
-  const ids = playerIds.filter((id) => !isDemoId(id));
+  const ids = playerIds;
   if (ids.length === 0) return null;
   const allPAs = await getPlateAppearancesByBatters(ids);
   const rispPAs = allPAs.filter((pa) => isRisp(pa.base_state));
@@ -212,7 +210,7 @@ export async function getBattingStatsWithSplitsForPlayers(
 ): Promise<Record<string, BattingStatsWithSplits>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const cleanIds = playerIds.filter((id) => !isDemoId(id));
+  const cleanIds = playerIds;
 
   // Independent reads — run together.
   const [allPAs, list, brTotals, startedByPlayer, eCountsSplits] = await Promise.all([
@@ -270,7 +268,6 @@ export async function getBattingStatsWithSplitsForPlayers(
 
   const result: Record<string, BattingStatsWithSplits> = {};
   for (const playerId of playerIds) {
-    if (isDemoId(playerId)) continue;
     const eN = eCountsSplits[playerId] ?? 0;
     const pas = byBatter.get(playerId) ?? [];
     const pasVsL = pas.filter((pa) => pa.pitcher_hand === "L");

@@ -2,7 +2,6 @@
  * "Players to watch" — season vs last-10-PA rate changes (AVG, OBP, SLG, OPS).
  */
 
-import { isDemoId } from "@/lib/db/mockData";
 import { getPlayerPrimaryPosition } from "@/lib/playerRoster";
 import type { Player } from "@/lib/types";
 
@@ -187,7 +186,7 @@ export function selectPlayersToWatch(players: PlayerStatsForWatch[]): PlayersToW
 
 /** When no one qualifies, show up to 5 real roster names with sample stats (UI preview only). */
 export function buildRosterPreviewWatchRows(players: Player[]): PlayersToWatchRow[] {
-  const list = players.filter((p) => !isDemoId(p.id)).slice(0, 5);
+  const list = players.slice(0, 5);
   const templates: Pick<
     PlayersToWatchRow,
     "category" | "primaryValue" | "trendLines" | "last10PaSummary"

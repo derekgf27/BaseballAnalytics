@@ -1,8 +1,16 @@
 ﻿"use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useLayoutEffect, useRef, useMemo } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
+import {
+  RecordDemoNotice,
+  RecordLockedNotice,
+  RecordNoGameNotice,
+  RecordPageHeader,
+} from "./RecordPageNotices";
+import { useNetworkOnline } from "@/hooks/useNetworkOnline";
+import { useLocalStorageItem } from "@/hooks/useLocalStorageItem";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BaseStateSelector } from "@/components/shared/BaseStateSelector";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
@@ -23,17 +31,16 @@ import { insertPlayerAction } from "@/app/analyst/roster/actions";
 import { setGameStartingPitcherIfEmptyAction } from "@/app/analyst/record/actions";
 import { formatDateMMDDYYYY } from "@/lib/format";
 import { isGameFinalized } from "@/lib/gameRecord";
-import { analystGameLogHref, analystGameReviewHref } from "@/lib/analystRoutes";
 import { clearPAsForGameAction } from "@/app/analyst/games/actions";
-import { isDemoId } from "@/lib/db/mockData";
-import { isEntityReadOnly, isDemoMode } from "@/lib/demoMode";
+import { isDemoMode } from "@/lib/demoMode";
 import { plateAppearancesForPitchingSide } from "@/lib/compute/gamePitchingBox";
 import { totalRunsBottom, totalRunsTop } from "@/lib/compute/boxScore";
 import { lastPaChronological } from "@/lib/compute/plateAppearanceOrder";
 import { isFactoryDefaultRecordForm } from "@/lib/record/recordFormSnapshot";
 import {
   clearUnavailablePlayers,
-  readUnavailablePlayers,
+  parseUnavailablePlayers,
+  recordUnavailableStorageKey,
   writeUnavailablePlayers,
   type UnavailableBySide,
 } from "@/lib/record/recordUnavailablePlayers";
@@ -50,6 +57,7 @@ import { battingSideFromHalf, nextHalfInningAfterThreeOuts } from "@/lib/gameBat
 import { INNING_SELECT_VALUES, MAX_SELECTABLE_INNING, REGULATION_INNINGS } from "@/lib/leagueConfig";
 import {
   newPitchTrackerGroupId,
+  pitchTrackerGroupStorageKey,
   readStoredPitchTrackerGroupId,
   writeStoredPitchTrackerGroupId,
 } from "@/lib/pitchTrackerSession";
@@ -318,9 +326,12 @@ export default function RecordPageClient({
   const router = useRouter();
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const [players, setPlayers] = useState(initialPlayers);
-  useEffect(() => {
+  // Take fresh server data after router.refresh() (adjusted during render).
+  const [prevInitialPlayers, setPrevInitialPlayers] = useState(initialPlayers);
+  if (initialPlayers !== prevInitialPlayers) {
+    setPrevInitialPlayers(initialPlayers);
     setPlayers(initialPlayers);
-  }, [initialPlayers]);
+  }
   /** Fixed for this page load from URL; use Games → Log to change game. */
   const selectedGameId = initialGameId ?? null;
   const {
@@ -393,10 +404,15 @@ export default function RecordPageClient({
   const [baserunningEvents, setBaserunningEvents] = useState<BaserunningEvent[]>([]);
   const draftPitchLogEmptyRef = useRef(true);
   const recordLockedRef = useRef(false);
-  const [pitchTrackerGroupId, setPitchTrackerGroupId] = useState<string | null>(null);
+  /** Pitch tracker session for this game; this browser's copy in localStorage is the source of truth. */
+  const pitchTrackerGroupId = useLocalStorageItem(
+    selectedGameId ? pitchTrackerGroupStorageKey(selectedGameId) : ""
+  ) || null;
   const pitchEventsByGameRef = useRef<PitchEvent[]>([]);
   const countSnapRef = useRef({ balls: 0, strikes: 0 });
-  countSnapRef.current = { balls: countBalls, strikes: countStrikes };
+  useLayoutEffect(() => {
+    countSnapRef.current = { balls: countBalls, strikes: countStrikes };
+  }, [countBalls, countStrikes]);
   const batterSelectRef = useRef<HTMLSelectElement>(null);
   const pitchSequenceScrollRef = useRef<HTMLDivElement>(null);
   const pitchSequenceEndRef = useRef<HTMLLIElement>(null);
@@ -407,7 +423,7 @@ export default function RecordPageClient({
   const [substitutionModalOpen, setSubstitutionModalOpen] = useState(false);
   const [quickAddPlayerOpen, setQuickAddPlayerOpen] = useState(false);
   const [quickAddPitcherOpen, setQuickAddPitcherOpen] = useState(false);
-  const [networkOnline, setNetworkOnline] = useState(true);
+  const networkOnline = useNetworkOnline();
   const [pitcherChangeModalOpen, setPitcherChangeModalOpen] = useState(false);
   const [clearingPAs, setClearingPAs] = useState(false);
   const [destructiveConfirm, setDestructiveConfirm] = useState<null | "undoLastPa" | "clearGamePas">(null);
@@ -422,7 +438,7 @@ export default function RecordPageClient({
     type: "success" | "error" | "destructive";
     text: string;
   } | null>(null);
-  const [toastMounted, setToastMounted] = useState(false);
+  const toastMounted = useIsClient();
   const messageDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Toast; declared early so callbacks below can list it as a dependency. */
   const showMsg = useCallback(
@@ -454,10 +470,11 @@ export default function RecordPageClient({
     positionByPlayerId: Record<string, string>;
   }>({ order: [], positionByPlayerId: {} });
   /** Players subbed out for this game (per team); persisted in localStorage for the session. */
-  const [unavailableBySide, setUnavailableBySide] = useState<UnavailableBySide>({
-    away: [],
-    home: [],
-  });
+  const unavailableRaw = useLocalStorageItem(selectedGameId ? recordUnavailableStorageKey(selectedGameId) : "");
+  const unavailableBySide = useMemo<UnavailableBySide>(
+    () => (selectedGameId ? parseUnavailablePlayers(unavailableRaw) : { away: [], home: [] }),
+    [selectedGameId, unavailableRaw]
+  );
   /** Two-column box score: shared heading row only at lg+ (see GameBattingTable / GamePitchingBoxTable hideHeading). */
   const isLg = useMediaQueryLg();
   const [lastSavedPaSummary, setLastSavedPaSummary] = useState<LastSavedPaSummary | null>(null);
@@ -473,55 +490,40 @@ export default function RecordPageClient({
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
 
   useEffect(() => {
-    setToastMounted(true);
     return () => {
       if (messageDismissRef.current) clearTimeout(messageDismissRef.current);
     };
   }, []);
 
-  useEffect(() => {
+  // Switching games: drop the previous game's data and last-PA summary (adjusted during render).
+  const [prevSelectedGameId, setPrevSelectedGameId] = useState(selectedGameId);
+  if (selectedGameId !== prevSelectedGameId) {
+    setPrevSelectedGameId(selectedGameId);
     setLastSavedPaSummary(null);
-  }, [selectedGameId]);
+    setAllPAsForGame([]);
+    setGamePitchEvents([]);
+    setLineupAway({ order: [], positionByPlayerId: {} });
+    setLineupHome({ order: [], positionByPlayerId: {} });
+  }
 
+  // Pitch tracker session: the game row's id wins; otherwise reuse this browser's or start a new one.
   useEffect(() => {
-    if (!selectedGameId) {
-      setUnavailableBySide({ away: [], home: [] });
-      return;
-    }
-    setUnavailableBySide(readUnavailablePlayers(selectedGameId));
-  }, [selectedGameId]);
-
-  useEffect(() => {
-    if (!selectedGameId) {
-      setPitchTrackerGroupId(null);
-      return;
-    }
+    if (!selectedGameId) return;
     if (game?.id === selectedGameId && game.pitch_tracker_group_id) {
-      setPitchTrackerGroupId(game.pitch_tracker_group_id);
-      writeStoredPitchTrackerGroupId(selectedGameId, game.pitch_tracker_group_id);
+      if (readStoredPitchTrackerGroupId(selectedGameId) !== game.pitch_tracker_group_id) {
+        writeStoredPitchTrackerGroupId(selectedGameId, game.pitch_tracker_group_id);
+      }
       return;
     }
-    const existing = readStoredPitchTrackerGroupId(selectedGameId);
-    const id = existing && existing.length > 0 ? existing : newPitchTrackerGroupId();
-    if (!existing) writeStoredPitchTrackerGroupId(selectedGameId, id);
-    setPitchTrackerGroupId(id);
+    if (readStoredPitchTrackerGroupId(selectedGameId)) return;
+    const id = newPitchTrackerGroupId();
+    writeStoredPitchTrackerGroupId(selectedGameId, id);
     void persistPitchTrackerGroupToGame(selectedGameId, id);
   }, [selectedGameId, game]);
 
   useEffect(() => {
-    const sync = () => setNetworkOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    sync();
-    window.addEventListener("online", sync);
-    window.addEventListener("offline", sync);
-    return () => {
-      window.removeEventListener("online", sync);
-      window.removeEventListener("offline", sync);
-    };
-  }, []);
-
-  useEffect(() => {
     const sb = getSupabaseBrowserClient();
-    if (!sb || !selectedGameId || isDemoId(selectedGameId)) return;
+    if (!sb || !selectedGameId) return;
     const channel = sb
       .channel(`game-pitch-tracker-group-${selectedGameId}`)
       .on(
@@ -540,7 +542,6 @@ export default function RecordPageClient({
           };
           const ng = row.pitch_tracker_group_id;
           if (ng && typeof ng === "string") {
-            setPitchTrackerGroupId(ng);
             writeStoredPitchTrackerGroupId(selectedGameId, ng);
           }
           if (recordLockedRef.current || !draftPitchLogEmptyRef.current) return;
@@ -691,8 +692,21 @@ export default function RecordPageClient({
   const selectedGame = selectedGameId && game?.id === selectedGameId ? game : null;
   const recordLocked = selectedGame != null && isGameFinalized(selectedGame);
   const selectedBatter = players.find((p) => p.id === batterId);
-  draftPitchLogEmptyRef.current = draftPitchLog.length === 0;
-  recordLockedRef.current = recordLocked;
+  useLayoutEffect(() => {
+    draftPitchLogEmptyRef.current = draftPitchLog.length === 0;
+    recordLockedRef.current = recordLocked;
+  }, [draftPitchLog.length, recordLocked]);
+
+  // Keep the shown final score in step with the game row (adjusted during render).
+  const finalScoreKey = `${selectedGame?.id ?? ""}|${selectedGame?.final_score_home ?? ""}|${selectedGame?.final_score_away ?? ""}`;
+  const [prevFinalScoreKey, setPrevFinalScoreKey] = useState<string | null>(null);
+  if (finalScoreKey !== prevFinalScoreKey) {
+    setPrevFinalScoreKey(finalScoreKey);
+    setFinalizedScoreSnapshot({
+      home: selectedGame?.final_score_home ?? null,
+      away: selectedGame?.final_score_away ?? null,
+    });
+  }
 
   const pitchPadHealthAlert = useMemo(
     () =>
@@ -726,7 +740,7 @@ export default function RecordPageClient({
       !pitchTrackerGroupId ||
       recordLocked ||
       !selectedGameId ||
-      isEntityReadOnly(selectedGameId) ||
+      isDemoMode() ||
       !networkOnline
     ) {
       return;
@@ -776,12 +790,7 @@ export default function RecordPageClient({
     void persistPitchTrackerOutsToGame(selectedGameId, outs);
   }, [selectedGameId, outs, recordLocked]);
 
-  useEffect(() => {
-    setFinalizedScoreSnapshot({
-      home: selectedGame?.final_score_home ?? null,
-      away: selectedGame?.final_score_away ?? null,
-    });
-  }, [selectedGame?.id, selectedGame?.final_score_home, selectedGame?.final_score_away]);
+
 
   const battingSide = battingSideFromHalf(inningHalf);
 
@@ -976,7 +985,7 @@ export default function RecordPageClient({
       let mergedOrder = currentLineup.order;
       let mergedPositions = currentLineup.positionByPlayerId;
 
-      if (selectedGameId && selectedGame && !isEntityReadOnly(selectedGameId)) {
+      if (selectedGameId && selectedGame && !isDemoMode()) {
         try {
           const merged = applyPlayerToLineupSlot(
             currentLineup.order,
@@ -1028,7 +1037,7 @@ export default function RecordPageClient({
       });
       setPitcherId(player.id);
       setPitcherBySide((prev) => ({ ...prev, [pitchingSide]: player.id }));
-      if (selectedGameId && selectedGame && !isEntityReadOnly(selectedGameId)) {
+      if (selectedGameId && selectedGame && !isDemoMode()) {
         const spResult = await setGameStartingPitcherIfEmptyAction(
           selectedGameId,
           pitchingSide,
@@ -1428,15 +1437,13 @@ export default function RecordPageClient({
     setErrorFielderModalMode(null);
   }, [setErrorFielderIds]);
 
-  /** Close fielder picker if result no longer matches the open mode. */
-  useEffect(() => {
-    if (errorFielderModalMode === "roe" && result !== "reached_on_error") {
-      setErrorFielderModalMode(null);
-    }
-    if (errorFielderModalMode === "hit" && (result === "hr" || result === "reached_on_error")) {
-      setErrorFielderModalMode(null);
-    }
-  }, [result, baseState, errorFielderModalMode]);
+  /** Close fielder picker if result no longer matches the open mode (adjusted during render). */
+  if (
+    (errorFielderModalMode === "roe" && result !== "reached_on_error") ||
+    (errorFielderModalMode === "hit" && (result === "hr" || result === "reached_on_error"))
+  ) {
+    setErrorFielderModalMode(null);
+  }
 
   const undoLastDraftPitch = useCallback(() => {
     setDraftPitchLog((prev) => prev.slice(0, -1));
@@ -1446,23 +1453,24 @@ export default function RecordPageClient({
     setDraftPitchLog([]);
   }, [setDraftPitchLog]);
 
-  const loadPAs = useCallback((options?: { resetBatter?: boolean; softRefresh?: boolean }) => {
-    if (!selectedGameId) return;
-    const resetBatter = options?.resetBatter !== false;
-    const softRefresh = options?.softRefresh === true;
-    const requestId = ++loadPasRequestIdRef.current;
-    if (!softRefresh) {
-      setAllPAsForGame([]);
-      setGamePitchEvents([]);
-      setLineupAway({ order: [], positionByPlayerId: {} });
-      setLineupHome({ order: [], positionByPlayerId: {} });
-    }
-    Promise.all([
-      fetchPAsForGame(selectedGameId),
-      fetchGameLineupOrder(selectedGameId),
-      fetchBaserunningEventsForGame(selectedGameId),
-    ]).then(([{ pas, pitchEvents }, lineups, events]) => {
-      if (requestId !== loadPasRequestIdRef.current) return;
+  /** Fetch this game's PAs, pitch events, lineups and baserunning events. */
+  const fetchGameRecordData = useCallback(
+    (gameId: string) =>
+      Promise.all([
+        fetchPAsForGame(gameId),
+        fetchGameLineupOrder(gameId),
+        fetchBaserunningEventsForGame(gameId),
+      ]),
+    [fetchPAsForGame, fetchGameLineupOrder, fetchBaserunningEventsForGame]
+  );
+
+  /** Apply fetched game data and position the form (resume snapshot, fresh game, or inferred from PAs). */
+  const applyGameRecordData = useCallback((
+    requestId: number,
+    resetBatter: boolean,
+    [{ pas, pitchEvents }, lineups, events]: Awaited<ReturnType<typeof fetchGameRecordData>>
+  ) => {
+      if (!selectedGameId || requestId !== loadPasRequestIdRef.current) return;
       setAllPAsForGame(pas);
       setGamePitchEvents(pitchEvents);
       pitchEventsByGameRef.current = pitchEvents;
@@ -1537,8 +1545,20 @@ export default function RecordPageClient({
       } else {
         resumeStackByGameRef.current.set(selectedGameId, []);
       }
-    });
-  }, [selectedGameId, fetchPAsForGame, fetchGameLineupOrder, fetchBaserunningEventsForGame, players, setInning, setInningHalf, setOuts, setBaseState, setRunnerOn1bId, setRunnerOn2bId, setRunnerOn3bId, setNextBatterIndexBySide, setPitcherBySide, setBatterId]);
+  }, [selectedGameId, players, setInning, setInningHalf, setOuts, setBaseState, setRunnerOn1bId, setRunnerOn2bId, setRunnerOn3bId, setNextBatterIndexBySide, setPitcherBySide, setBatterId]);
+
+  const loadPAs = useCallback((options?: { resetBatter?: boolean; softRefresh?: boolean }) => {
+    if (!selectedGameId) return;
+    const resetBatter = options?.resetBatter !== false;
+    const requestId = ++loadPasRequestIdRef.current;
+    if (options?.softRefresh !== true) {
+      setAllPAsForGame([]);
+      setGamePitchEvents([]);
+      setLineupAway({ order: [], positionByPlayerId: {} });
+      setLineupHome({ order: [], positionByPlayerId: {} });
+    }
+    void fetchGameRecordData(selectedGameId).then((data) => applyGameRecordData(requestId, resetBatter, data));
+  }, [selectedGameId, fetchGameRecordData, applyGameRecordData]);
 
   useEffect(() => {
     formHydratedForGameRef.current = null;
@@ -1565,13 +1585,19 @@ export default function RecordPageClient({
     []
   );
 
+  // Initial load (and after switching games; the old game's data is cleared during render above).
   useEffect(() => {
-    loadPAs();
-  }, [loadPAs]);
+    if (!selectedGameId) return;
+    const requestId = ++loadPasRequestIdRef.current;
+    void fetchGameRecordData(selectedGameId).then((data) => applyGameRecordData(requestId, true, data));
+  }, [selectedGameId, fetchGameRecordData, applyGameRecordData]);
 
-  useEffect(() => {
+  // New half-inning: show the batting team's table again (adjusted during render).
+  const [prevInningHalfForPeek, setPrevInningHalfForPeek] = useState(inningHalf);
+  if (inningHalf !== prevInningHalfForPeek) {
+    setPrevInningHalfForPeek(inningHalf);
     setBattingTablePeekOther(false);
-  }, [inningHalf, setBattingTablePeekOther]);
+  }
 
   const applySavedFormFromStorage = useCallback(
     (saved: PersistedRecordFormState) => {
@@ -2398,7 +2424,6 @@ export default function RecordPageClient({
       if (selectedGameId && pitchTrackerLinked) {
         const nextTracker = newPitchTrackerGroupId();
         writeStoredPitchTrackerGroupId(selectedGameId, nextTracker);
-        setPitchTrackerGroupId(nextTracker);
         void persistPitchTrackerGroupToGame(selectedGameId, nextTracker);
         /** Coach pad reads count from `games` — flush 0-0 immediately so it stays aligned with the new AB. */
         void persistPitchTrackerCountToGame(selectedGameId, 0, 0);
@@ -2819,7 +2844,6 @@ export default function RecordPageClient({
               /* ignore */
             }
             clearUnavailablePlayers(selectedGameId);
-            setUnavailableBySide({ away: [], home: [] });
           }
           clearNewPaDraftFields();
           clearForm();
@@ -2994,7 +3018,9 @@ export default function RecordPageClient({
   }, [draftPitchSequenceSummary, inferredFirstPitchFromZero]);
 
   const outcomeCountGateRef = useRef({ balls: 0, strikes: 0 });
-  outcomeCountGateRef.current = { balls: displayCountBalls, strikes: displayCountStrikes };
+  useLayoutEffect(() => {
+    outcomeCountGateRef.current = { balls: displayCountBalls, strikes: displayCountStrikes };
+  }, [displayCountBalls, displayCountStrikes]);
 
   const isPaDraftDirty = useMemo(() => {
     if (!selectedGameId) return false;
@@ -3122,12 +3148,15 @@ export default function RecordPageClient({
     }
   }, [setDraftPitchLog, setCountBalls, setCountStrikes, setFirstCountFromZero, setHitDirection, setBattedBallType, showMsg, result, errorFielderIds, setResult, setErrorFielderIds]);
 
+  // Latest handlers for the keyboard shortcut listener.
   const handleSaveRef = useRef(handleSave);
-  handleSaveRef.current = handleSave;
   const advanceToNextLineupBatterRef = useRef(advanceToNextLineupBatter);
-  advanceToNextLineupBatterRef.current = advanceToNextLineupBatter;
   const repeatLastSavedOutcomeRef = useRef(repeatLastSavedOutcome);
-  repeatLastSavedOutcomeRef.current = repeatLastSavedOutcome;
+  useLayoutEffect(() => {
+    handleSaveRef.current = handleSave;
+    advanceToNextLineupBatterRef.current = advanceToNextLineupBatter;
+    repeatLastSavedOutcomeRef.current = repeatLastSavedOutcome;
+  });
 
   useRecordKeyboardShortcuts({
     selectedGameId,
@@ -3165,87 +3194,17 @@ export default function RecordPageClient({
 
   return (
     <div className="space-y-2 pb-24 sm:space-y-3 sm:pb-28">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1
-            id="record-pas-heading"
-            className="font-display text-3xl font-semibold tracking-tight text-[var(--text)]"
-          >
-            Record
-        </h1>
-          {selectedGameId && !recordLocked ? (
-            <p className="mt-1 max-w-xl text-xs text-[var(--text-muted)]">
-              {isPaDraftDirty
-                ? "Unsaved PA — your draft is auto-saved in this browser. You may still see a leave warning until you save; Enter records the PA to the server."
-                : "PA form auto-saves locally per game while you work."}
-            </p>
-          ) : null}
-        </div>
-        {selectedGameId && !recordLocked ? (
-          <button
-            type="button"
-            data-record-shortcuts-ignore
-            className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-[var(--border)] bg-[var(--bg-card)] text-base font-semibold text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts (?)"
-            onClick={() => setShortcutsHelpOpen(true)}
-          >
-            ?
-          </button>
-        ) : null}
-      </header>
+      <RecordPageHeader
+        gameId={selectedGameId && !recordLocked ? selectedGameId : null}
+        isPaDraftDirty={isPaDraftDirty}
+        onOpenShortcuts={() => setShortcutsHelpOpen(true)}
+      />
 
-      {!selectedGameId && (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-4 py-6 text-center text-sm text-[var(--text-muted)]">
-          <p>
-            No game selected. Open <strong className="font-medium text-[var(--text)]">Games</strong>, choose{" "}
-            <strong className="font-medium text-[var(--text)]">Log</strong> on a row, then{" "}
-            <strong className="font-medium text-[var(--text)]">Record</strong>.
-          </p>
-          <Link
-            href="/analyst/games"
-            className="mt-3 inline-block font-medium text-[var(--accent)] hover:underline"
-          >
-            Go to Games →
-          </Link>
-        </div>
-      )}
+      {!selectedGameId && <RecordNoGameNotice />}
 
-      {selectedGameId && selectedGame && recordLocked && (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-4 py-10 text-center sm:px-8">
-          <p className="font-display text-lg font-semibold text-[var(--text)]">Recording is closed</p>
-          <p className="mx-auto mt-3 max-w-lg text-sm text-[var(--text-muted)]">
-            This game is finalized (
-            <span className="tabular-nums text-[var(--text)]">
-              {selectedGame.final_score_away ?? "—"}–{selectedGame.final_score_home ?? "—"}
-            </span>
-            ). The PA form is disabled. Use{" "}
-            <Link href={analystGameLogHref(selectedGame.id)} className="font-medium text-[var(--accent)] hover:underline">
-              Log
-            </Link>{" "}
-            to edit existing rows, or{" "}
-            <Link
-              href={analystGameReviewHref(selectedGame.id)}
-              className="font-medium text-[var(--accent)] hover:underline"
-            >
-              Review
-            </Link>{" "}
-            for the box score.
-          </p>
-          <Link
-            href="/analyst/games"
-            className="mt-6 inline-flex min-h-[44px] items-center rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--accent)]/50"
-          >
-            All games
-          </Link>
-        </div>
-      )}
+      {selectedGameId && selectedGame && recordLocked && <RecordLockedNotice game={selectedGame} />}
 
-      {selectedGameId && selectedGame && !recordLocked && isDemoMode() && (
-        <div className="mb-4 rounded-lg border border-amber-600/35 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-          Portfolio demo — explore the Record UI; saves are disabled.
-        </div>
-      )}
+      {selectedGameId && selectedGame && !recordLocked && isDemoMode() && <RecordDemoNotice />}
 
       {selectedGameId && selectedGame && !recordLocked && (
         <main
@@ -3289,7 +3248,7 @@ export default function RecordPageClient({
                 </span>
                 {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
               </button>
-              {!isEntityReadOnly(selectedGameId) && (
+              {!isDemoMode() && (
                 <button
                   type="button"
                   onClick={() => setFinalizeModalOpen(true)}
@@ -4437,7 +4396,7 @@ export default function RecordPageClient({
               saving={saving}
               savePaDisabled={savePaDisabled}
               clearingPAs={clearingPAs}
-              isDemoGame={isEntityReadOnly(selectedGameId)}
+              isDemoGame={isDemoMode()}
               onUndoLastPa={requestUndoLastPA}
               onSubstitution={() => setSubstitutionModalOpen(true)}
               onClearPas={() => setDestructiveConfirm("clearGamePas")}
@@ -4462,7 +4421,7 @@ export default function RecordPageClient({
                       runnerOptions={runnerOptionsForBaseSelector}
                       currentBatterId={batterId}
                       onBaserunning={
-                        selectedGameId && !recordLocked && !isEntityReadOnly(selectedGameId)
+                        selectedGameId && !recordLocked && !isDemoMode()
                           ? handleBaserunning
                           : undefined
                       }
@@ -4502,7 +4461,7 @@ export default function RecordPageClient({
               baserunningByPlayerId={baserunningByPlayerId}
               baserunningEvents={baserunningEvents}
               recordLocked={recordLocked}
-              isDemoGame={isEntityReadOnly(selectedGameId)}
+              isDemoGame={isDemoMode()}
               onDeleteBaserunningEvent={handleDeleteBaserunningEvent}
               pitchingSideForBox={pitchingSideForBox}
               pasForPitchMix={pasForPitchMixUnderPitchingTable}
@@ -4647,7 +4606,6 @@ export default function RecordPageClient({
               ...unavailableBySide,
               [side]: mergedUnavailable,
             };
-            setUnavailableBySide(nextUnavailableBySide);
             if (selectedGameId) writeUnavailablePlayers(selectedGameId, nextUnavailableBySide);
             if (side === "away") {
               setLineupAway({ order, positionByPlayerId });

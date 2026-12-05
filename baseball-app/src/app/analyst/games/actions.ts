@@ -15,7 +15,6 @@ import {
   updatePlateAppearanceRow,
 } from "@/lib/db/queries";
 import { normBaseState } from "@/lib/compute/battingStats";
-import { isDemoId } from "@/lib/db/mockData";
 import { getCachedPlayers } from "@/lib/db/cachedQueries";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import { revalidateGamesListCache } from "@/lib/db/revalidateLists";
@@ -118,15 +117,14 @@ export async function updateGameWithLineupAction(
   if (lineupId === "__default__") {
     const players = await getCachedPlayers();
     slots = players
-      .filter((p) => !isDemoId(p.id) && isClubRosterPlayer(p) && !isPitcherPlayer(p))
+      .filter((p) => isClubRosterPlayer(p) && !isPitcherPlayer(p))
       .slice(0, 9)
       .map((p) => ({ player_id: p.id, position: null }));
-  } else if (lineupId && !isDemoId(lineupId)) {
+  } else if (lineupId) {
     const saved = await getSavedLineupWithSlots(lineupId);
     if (saved?.slots?.length) {
       const ordered = [...saved.slots].sort((a, b) => a.slot - b.slot);
       slots = ordered
-        .filter((s) => !isDemoId(s.player_id))
         .map((s) => ({ player_id: s.player_id, position: s.position ?? null }));
     }
   }
@@ -189,7 +187,6 @@ export async function fetchOpponentGameLineupSlots(
 /** Clear all plate appearances for one game. Returns count deleted. */
 export async function clearPAsForGameAction(gameId: string): Promise<{ ok: boolean; count: number; error?: string }> {
   await requireWritableAnalystAccess();
-  if (isDemoId(gameId)) return { ok: false, count: 0, error: "Cannot clear demo game." };
   try {
     const count = await deletePlateAppearancesByGame(gameId);
     return { ok: true, count };
@@ -224,9 +221,6 @@ export async function updateGameLogPlateAppearanceAction(
   }
 ): Promise<{ ok: boolean; error?: string; pa?: PlateAppearance }> {
   await requireWritableAnalystAccess();
-  if (isDemoId(gameId) || isDemoId(paId)) {
-    return { ok: false, error: "Cannot edit demo game plate appearances." };
-  }
   if (
     patch.result === undefined &&
     patch.batted_ball_type === undefined &&

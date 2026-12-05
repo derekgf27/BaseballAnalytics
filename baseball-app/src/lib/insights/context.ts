@@ -1,5 +1,4 @@
 import { isGameFinalized } from "@/lib/gameRecord";
-import { isDemoId } from "@/lib/db/mockData";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import type { Game, PitchEvent, PlateAppearance, Player } from "@/lib/types";
 
@@ -24,12 +23,12 @@ export function buildInsightsContext(input: {
   playerIds?: string[];
 }): InsightsContext {
   const gamesNewestFirst = input.games
-    .filter((g) => !isDemoId(g.id) && isGameFinalized(g))
+    .filter((g) => isGameFinalized(g))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 
   const playersById = new Map<string, Player>();
   for (const p of input.players) {
-    if (!isDemoId(p.id)) playersById.set(p.id, p);
+    playersById.set(p.id, p);
   }
 
   const focusGame =
@@ -41,7 +40,7 @@ export function buildInsightsContext(input: {
 
   return {
     gamesNewestFirst,
-    allPas: input.allPas.filter((p) => !isDemoId(p.game_id)),
+    allPas: input.allPas,
     pitchEvents: input.pitchEvents ?? [],
     playersById,
     focusGame,

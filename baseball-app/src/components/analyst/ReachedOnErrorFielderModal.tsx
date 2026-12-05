@@ -100,9 +100,13 @@ export function ReachedOnErrorFielderModal({
   const dialogRef = useFocusTrap(true);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => initialFielderIds);
 
-  useEffect(() => {
+  // Reset when the caller passes a different starting selection (adjusted during render).
+  const initialKey = initialFielderIds.join(",");
+  const [prevInitialKey, setPrevInitialKey] = useState(initialKey);
+  if (initialKey !== prevInitialKey) {
+    setPrevInitialKey(initialKey);
     setSelectedIds(initialFielderIds);
-  }, [initialFielderIds]);
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

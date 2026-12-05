@@ -1,7 +1,6 @@
-import { fetchInsightsDashboard } from "@/lib/insights";
-import { InsightsPageClient } from "./InsightsPageClient";
+import { redirect } from "next/navigation";
 
-export default async function InsightsPage() {
-  const dashboard = await fetchInsightsDashboard();
-  return <InsightsPageClient dashboard={dashboard} />;
+/** Insights now lives at the bottom of the Analyst dashboard. */
+export default function InsightsRedirect() {
+  redirect("/analyst#insights");
 }

@@ -826,6 +826,7 @@ export function PlayerCompareClient({
 
   return (
     <DndContext
+      id="compare-players-dnd"
       sensors={sensors}
       autoScroll={false}
       onDragStart={handleDragStart}

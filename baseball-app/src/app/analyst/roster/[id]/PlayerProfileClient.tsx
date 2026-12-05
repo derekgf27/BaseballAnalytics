@@ -35,7 +35,6 @@ import {
 } from "@/components/analyst/PlayerPitchingProfileSections";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { PlayerProfileHero } from "@/components/shared/PlayerProfileHero";
-import { isDemoId } from "@/lib/db/mockData";
 import { deletePlayerAction, getPlayerDeletionPreviewAction, updatePlayerAction } from "../actions";
 import {
   PLAYER_ROSTER_STATUS_LABELS,
@@ -93,9 +92,12 @@ function PlayerStaffNotesSection({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  useEffect(() => {
+  // Take the saved notes when they change on the server (adjusted during render).
+  const [prevStaffNotes, setPrevStaffNotes] = useState(player.staff_notes);
+  if (player.staff_notes !== prevStaffNotes) {
+    setPrevStaffNotes(player.staff_notes);
     setNotes(player.staff_notes ?? "");
-  }, [player.staff_notes]);
+  }
 
   const trimmed = notes.trim();
   const hasNotes = trimmed.length > 0;
@@ -793,7 +795,7 @@ export function PlayerProfileClient({
         <ProfileRecentActivitySection playerId={player.id} battingPas={battingPas} games={games} />
       ) : null}
 
-      <PlayerStaffNotesSection player={player} canEdit={canEdit && !isDemoId(player.id)} />
+      <PlayerStaffNotesSection player={player} canEdit={canEdit} />
 
       {battingSplits ? (
         <PlayerBattingProfileSections
@@ -815,7 +817,7 @@ export function PlayerProfileClient({
 
       <PlayerSprayChartsSection spraySplits={spraySplits} isSwitch={isSwitch} />
 
-      {canEdit && !isDemoId(player.id) && (
+      {canEdit && (
         <section className="card-tech rounded-lg border border-[var(--danger)]/40 p-4">
           <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-[var(--danger)]">
             Remove player

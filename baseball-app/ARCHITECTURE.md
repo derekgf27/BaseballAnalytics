@@ -23,10 +23,7 @@ Supabase: tables + RLS (role-based) + save_plate_appearance() RPC + realtime (ga
    - reference data: games, players, lineups, ratings
    Every stat is computed in `lib/compute/`.
 2. **Compute is pure.** `lib/compute/` takes plain objects and returns numbers or rows. It is the place for unit tests.
-3. **Server-rendered by default.** Pages are server components that load data and pass it to a `*Client.tsx` component. The `*ClientGate.tsx` files are thin client re-exports. A few heavy interactive screens are still client-only:
-   - Lineup builder
-   - Compare players
-   - Coach pitch tracker
+3. **Server-rendered by default.** Pages are server components that load data and pass it to a `*Client.tsx` component. The `*ClientGate.tsx` files are thin client re-exports. No screen is client-only.
 4. **One team time zone.** "Today" comes from `lib/teamDate.ts` (`NEXT_PUBLIC_TEAM_TIMEZONE`, default `America/New_York`), so server and browser render the same dates.
 5. **Analyst can override.** A stored `player_ratings` row overrides the computed rating.
 
@@ -38,7 +35,8 @@ src/
 ├── app/
 │   ├── page.tsx             portal picker
 │   ├── analyst/             dashboard, record, games (+ log/review), roster, stats, charts,
-│   │                        lineup, opponents, compare-players, reports, assistant, insights
+│   │                        lineup, opponents, compare-players, reports, assistant
+│   │                        (insights live on the dashboard; /analyst/insights redirects)
 │   ├── coach/               today, matchup, players, stats, lineup, pitch-tracker, charts
 │   ├── admin/users/         user + role management (service-role key, server only)
 │   ├── reports/             reports hub
@@ -62,6 +60,7 @@ src/
 - **Never trust a single Supabase select to return everything.** PostgREST caps responses at 1000 rows and does not warn. Unbounded reads go through `fetchAllRows`, which pages with `.range()` and needs a stable `.order(..., "id")`. Reads with long id lists go through `fetchAllRowsByIds`, which splits the `.in()` filter into chunks.
 - **Plate appearance + pitch log is saved atomically** with the `save_plate_appearance(p_pa, p_pitches)` SQL function (`SECURITY INVOKER`, so RLS still applies). If that function has not been deployed yet, the app falls back to two inserts and deletes the PA when the pitch insert fails.
 - **Server actions** call `requireAnalystAccess()`, `requireWritableAnalystAccess()`, or `requireAppAccess()` from `lib/auth/requireRole.ts`. When `NEXT_PUBLIC_DEMO_MODE=true`, the `Writable*` variants block writes.
+- **One place per task.** A game's lineup is edited only in the Lineup builder (`/analyst/lineup?gameId=…`, see `analystLineupHref`). Each game row has one main button: Record while the game is open, Review once it is finalized. Edit PAs (`games/[id]/log`) is reached from Record and Review.
 - **Realtime:** the coach pitch pad and the Record page sync through Supabase realtime on `games`, `game_lineups`, `pitches`, `plate_appearances` and `pitch_events`.
 
 ## Database

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useLocalStorageItem, writeLocalStorageItem } from "@/hooks/useLocalStorageItem";
 import { unmountCaptureStyles } from "@/lib/reports/htmlElementPdf";
 import { downloadPreGameReportPdf } from "@/lib/reports/preGameReportPdf";
 import { downloadPostGameReportPdf } from "@/lib/reports/postGameReportPdf";
@@ -111,8 +112,6 @@ export function ReportsHubClient({
   const preGamePdfRef = useRef<HTMLDivElement>(null);
   const postGamePdfRef = useRef<HTMLDivElement>(null);
   const trendsPdfRef = useRef<HTMLDivElement>(null);
-  const preGameOverviewCacheRef = useRef<Map<string, PreGameOverviewPayload>>(new Map());
-  const batterStatsLoadStartedRef = useRef(false);
 
   const [tab, setTab] = useState<HubTab>("pregame");
   const [gameId, setGameId] = useState(() => games[0]?.id ?? "");
@@ -121,52 +120,40 @@ export function ReportsHubClient({
   const [postGameGame, setPostGameGame] = useState<Game | null>(null);
   const [postGameData, setPostGameData] = useState<PostGameSnapshot | null>(null);
   const [postGamePas, setPostGamePas] = useState<PlateAppearance[] | null>(null);
-  const [analystAddendum, setAnalystAddendum] = useState("");
-  const [preGameOverview, setPreGameOverview] = useState<PreGameOverviewPayload | null>(null);
-  const [preGameLoading, setPreGameLoading] = useState(false);
+  /** Pre-game overview per game id (`null` = load failed). Also serves as the cache. */
+  const [preGameByGameId, setPreGameByGameId] = useState<Record<string, PreGameOverviewPayload | null>>({});
   const [exportingPdf, setExportingPdf] = useState(false);
   const [statsByPlayerId, setStatsByPlayerId] = useState<
     Record<string, BattingStatsWithSplits | undefined>
   >({});
-  const [statsLoading, setStatsLoading] = useState(false);
+  /** Batter stats load at most once, the first time the Pre-game or Players tab opens. */
+  const [batterStatsRequested, setBatterStatsRequested] = useState(false);
+  const [batterStatsLoaded, setBatterStatsLoaded] = useState(false);
 
   useEffect(() => () => unmountCaptureStyles(), []);
 
   const selectedGame = games.find((g) => g.id === gameId) ?? null;
   const postGameStale = Boolean(postGameGame && gameId && postGameGame.id !== gameId);
 
-  useEffect(() => {
-    if (!gameId?.trim()) {
-      setAnalystAddendum("");
-      return;
-    }
-    try {
-      setAnalystAddendum(localStorage.getItem(postgameAddendumStorageKey(gameId)) ?? "");
-    } catch {
-      setAnalystAddendum("");
-    }
-  }, [gameId]);
+  // Post-game analyst notes, kept per game in this browser.
+  const addendumKey = gameId?.trim() ? postgameAddendumStorageKey(gameId) : null;
+  const storedAddendum = useLocalStorageItem(addendumKey ?? "");
+  const analystAddendum = addendumKey ? (storedAddendum ?? "") : "";
+  const setAnalystAddendum = useCallback(
+    (value: string) => {
+      if (addendumKey) writeLocalStorageItem(addendumKey, value);
+    },
+    [addendumKey]
+  );
 
+  // First visit to Pre-game / Players starts the batter stats load (adjusted during render).
+  if (!batterStatsRequested && (tab === "pregame" || tab === "players") && batterRoster.length > 0) {
+    setBatterStatsRequested(true);
+  }
   useEffect(() => {
-    if (!gameId?.trim()) return;
-    const t = window.setTimeout(() => {
-      try {
-        localStorage.setItem(postgameAddendumStorageKey(gameId), analystAddendum);
-      } catch {
-        /* ignore quota / private mode */
-      }
-    }, 250);
-    return () => window.clearTimeout(t);
-  }, [gameId, analystAddendum]);
-
-  useEffect(() => {
-    if (tab !== "pregame" && tab !== "players") return;
-    if (batterStatsLoadStartedRef.current || batterRoster.length === 0) return;
-    batterStatsLoadStartedRef.current = true;
+    if (!batterStatsRequested) return;
     let cancelled = false;
-    setStatsLoading(true);
-    void (async () => {
-      const res = await fetchReportsBatterStats(batterRoster.map((p) => p.id));
+    void fetchReportsBatterStats(batterRoster.map((p) => p.id)).then((res) => {
       if (cancelled) return;
       if (!res.ok) {
         setError((prev) => prev ?? res.error);
@@ -174,45 +161,29 @@ export function ReportsHubClient({
       } else {
         setStatsByPlayerId(res.statsByPlayerId);
       }
-      setStatsLoading(false);
-    })();
+      setBatterStatsLoaded(true);
+    });
     return () => {
       cancelled = true;
     };
-  }, [tab, batterRoster]);
+  }, [batterStatsRequested, batterRoster]);
+  const statsLoading = batterStatsRequested && !batterStatsLoaded;
 
+  const preGameKey = gameId?.trim() ? gameId : null;
+  const preGameCached = preGameKey != null && preGameKey in preGameByGameId;
+  const preGameOverview = preGameKey ? (preGameByGameId[preGameKey] ?? null) : null;
+  const preGameLoading = preGameKey != null && !preGameCached;
   useEffect(() => {
-    if (!gameId?.trim()) {
-      setPreGameOverview(null);
-      setPreGameLoading(false);
-      return;
-    }
-
-    const cached = preGameOverviewCacheRef.current.get(gameId);
-    if (cached) {
-      setPreGameOverview(cached);
-      setPreGameLoading(false);
-      return;
-    }
-
+    if (!preGameKey || preGameCached) return;
     let cancelled = false;
-    setPreGameLoading(true);
-    setPreGameOverview(null);
-    void (async () => {
-      const res = await fetchPreGameOverview(gameId, teamTrendInsights);
+    void fetchPreGameOverview(preGameKey, teamTrendInsights).then((res) => {
       if (cancelled) return;
-      if ("error" in res) {
-        setPreGameOverview(null);
-      } else {
-        preGameOverviewCacheRef.current.set(gameId, res);
-        setPreGameOverview(res);
-      }
-      setPreGameLoading(false);
-    })();
+      setPreGameByGameId((prev) => ({ ...prev, [preGameKey]: "error" in res ? null : res }));
+    });
     return () => {
       cancelled = true;
     };
-  }, [gameId, teamTrendInsights]);
+  }, [preGameKey, preGameCached, teamTrendInsights]);
 
   const onGenerate = useCallback(async () => {
     if (!gameId?.trim()) {

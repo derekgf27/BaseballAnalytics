@@ -16,8 +16,6 @@ const LINKS = [
   { href: "/coach/players", label: "Players", icon: "\u{1F464}", exact: false },
   { href: "/coach/lineup", label: "Lineup", icon: "\u{1F4DD}", exact: false },
   { href: "/coach/stats", label: "Stats", icon: "\u{1F4C8}", exact: false },
-  { href: "/coach/compare-players", label: "Compare players", icon: "\u{2696}\u{FE0F}", exact: false },
-  { href: "/coach/charts", label: "Charts", icon: "\u{1F4C9}", exact: false },
 ] as const;
 
 export function CoachNav({ footer }: { footer?: ReactNode }) {

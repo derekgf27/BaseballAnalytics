@@ -10,7 +10,6 @@ import {
 } from "@/lib/compute/pitchingStats";
 import { buildPitchingStatsForVenue, gameOurSideByIdFromGames } from "@/lib/compute/gameVenueSplits";
 import { isGameFinalized } from "@/lib/gameRecord";
-import { isDemoId } from "../../mockData";
 import type { Bats, Game, PitchingRateLine, PitchingStats, PitchingStatsWithSplits, PitchingRunnerSituationSplit, PlateAppearance } from "@/lib/types";
 import { GAME_COLUMNS } from "../columns";
 import { getSupabase, fetchFieldingErrorCountsForPlayers } from "../client";
@@ -98,7 +97,7 @@ export async function getPitcherOfficialTotalsForPlayers(
   const clean = [
     ...new Set(
       playerIds
-        .filter((id) => typeof id === "string" && id.trim() && !isDemoId(id.trim()))
+        .filter((id) => typeof id === "string" && id.trim())
         .map((id) => id.trim())
     ),
   ];
@@ -126,7 +125,6 @@ export async function getPitcherOfficialTotalsForPlayers(
 
   for (const row of data) {
     const g = row as Game;
-    if (isDemoId(g.id)) continue;
     const wId = g.winning_pitcher_id?.trim() || null;
     const lId = g.losing_pitcher_id?.trim() || null;
     const sId = g.save_pitcher_id?.trim() || null;
@@ -146,7 +144,7 @@ export async function getPitchingStatsForPlayers(
 ): Promise<Record<string, PitchingStatsWithSplits>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const clean = playerIds.filter((id) => !isDemoId(id));
+  const clean = playerIds;
   if (clean.length === 0) return {};
 
   const excludeGid = options?.excludeGameId?.trim() || null;
@@ -282,7 +280,7 @@ export async function getPitchingStatsForPitcherVsOurClub(
   pitcherId: string
 ): Promise<PitchingStats | null> {
   const supabase = await getSupabase();
-  if (!supabase || !pitcherId || isDemoId(pitcherId)) return null;
+  if (!supabase || !pitcherId) return null;
 
   const allPitcherPas = await getPlateAppearancesByPitcher(pitcherId);
   if (allPitcherPas.length === 0) return null;
@@ -391,7 +389,7 @@ export async function getPitcherLastOutingBefore(
   excludeGameId?: string | null
 ): Promise<{ game: Game; overall: PitchingStats } | null> {
   const supabase = await getSupabase();
-  if (!supabase || !pitcherId?.trim() || isDemoId(pitcherId)) return null;
+  if (!supabase || !pitcherId?.trim()) return null;
 
   const rows = await fetchAllRows<{ game_id: string }>(
     () => supabase.from("plate_appearances").select("game_id").eq("pitcher_id", pitcherId).order("id"),
@@ -401,7 +399,7 @@ export async function getPitcherLastOutingBefore(
     ...new Set(
       rows
         .map((r) => r.game_id)
-        .filter((id): id is string => typeof id === "string" && id.length > 0 && !isDemoId(id))
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
     ),
   ];
   if (gameIds.length === 0) return null;
@@ -413,7 +411,6 @@ export async function getPitcherLastOutingBefore(
   );
   candidates = candidates.filter(
     (g) =>
-      !isDemoId(g.id) &&
       g.date < beforeDate &&
       (!excludeGameId || g.id !== excludeGameId)
   );
@@ -456,16 +453,13 @@ export async function getTeamPitchingStats(
 ): Promise<(PitchingStats & { pitchesTotal: number }) | null> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return null;
-  const ids = playerIds.filter((id) => !isDemoId(id));
+  const ids = playerIds;
   if (ids.length === 0) return null;
 
   const [pas, teamSaveGames, eTeamPitch] = await Promise.all([
     getPlateAppearancesByPitchers(ids),
-    fetchAllRowsByIds<{ id: string }>(
-      ids,
-      (chunk) => supabase.from("games").select("id").in("save_pitcher_id", chunk).order("id"),
-      { label: "team saves" }
-    ),
+    // Finalized games only, same as each pitcher's own SV count.
+    fetchFinalizedDecisionGames(supabase, "save_pitcher_id", ids),
     fetchFieldingErrorCountsForPlayers(supabase, ids),
   ]);
   if (pas.length === 0) return null;

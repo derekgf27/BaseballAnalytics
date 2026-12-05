@@ -567,7 +567,7 @@ export const GameBattingTable = memo(function GameBattingTable({
           </h2>
         ) : null}
         <p className="rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-3 py-4 text-sm text-[var(--text-muted)]">
-          No lineup saved for this team in this game yet. Add it in Coach → Lineup or when creating the game.
+          No lineup saved for this team in this game yet. Set ours in the Lineup builder; the opponent’s under Games → Edit.
         </p>
       </section>
     );

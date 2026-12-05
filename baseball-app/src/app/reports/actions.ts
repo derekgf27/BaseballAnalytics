@@ -12,7 +12,6 @@ import {
   playerInsightsForReport,
 } from "@/lib/insights";
 import { isGameFinalized, ourTeamOutcomeFromFinalScore } from "@/lib/gameRecord";
-import { isDemoId } from "@/lib/db/mockData";
 import { getCachedGames } from "@/lib/db/cachedQueries";
 import {
   getBattingStatsWithSplitsForPlayers,
@@ -165,7 +164,7 @@ export async function fetchPreGameOverview(
   const lineupStatsByPlayerId =
     lineupStatsIds.length > 0 ? await getBattingStatsWithSplitsForPlayers(lineupStatsIds) : {};
 
-  const allGames = (await getCachedGames()).filter((g) => !isDemoId(g.id));
+  const allGames = await getCachedGames();
 
   const recentClubGames = allGames
     .filter((g) => g.id !== game.id && g.date < game.date)
@@ -222,7 +221,7 @@ export async function fetchPreGameOverview(
   });
 
   const starterIdsForPitchStats = [ourSpId, oppSpId].filter(
-    (id): id is string => Boolean(id && !isDemoId(id))
+    (id): id is string => Boolean(id)
   );
   const pitcherStatsById =
     starterIdsForPitchStats.length > 0 ? await getPitchingStatsForPlayers(starterIdsForPitchStats) : {};
@@ -231,7 +230,7 @@ export async function fetchPreGameOverview(
   let opponentStarterSummary: { playerId: string | null; name: string | null; seasonEra: string | null } | null =
     null;
   const planNotes = game.our_sp_plan_notes?.trim() || null;
-  if (ourSpId && !isDemoId(ourSpId)) {
+  if (ourSpId) {
     const p = playersById[ourSpId];
     const po = pitcherStatsById[ourSpId]?.overall;
     let lastStartVersus: string | null = null;
@@ -263,7 +262,7 @@ export async function fetchPreGameOverview(
     };
   }
 
-  if (oppSpId && !isDemoId(oppSpId)) {
+  if (oppSpId) {
     const p = playersById[oppSpId];
     const po = pitcherStatsById[oppSpId]?.overall;
     opponentStarterSummary = {
@@ -296,7 +295,7 @@ export async function fetchPreGameOverview(
   }
 
   const ourStarterPasIds =
-    ourSpId && !isDemoId(ourSpId)
+    ourSpId
       ? pasForTeamWindow.filter((p) => p.pitcher_id === ourSpId).map((p) => p.id)
       : [];
   const pitchEventsOurStarter =
@@ -319,17 +318,17 @@ export async function fetchPreGameOverview(
   const enginePlayerInsights = playerInsightsForReport(pregameCtx);
 
   const oppStarterVsOur =
-    oppSpId && !isDemoId(oppSpId) ? await getPitchingStatsForPitcherVsOurClub(oppSpId) : null;
+    oppSpId ? await getPitchingStatsForPitcherVsOurClub(oppSpId) : null;
 
   const ourStarterSeasonPitching =
-    ourSpId && !isDemoId(ourSpId) ? pitcherStatsById[ourSpId] ?? null : null;
+    ourSpId ? pitcherStatsById[ourSpId] ?? null : null;
 
   const report = buildPreGameReport({
     game,
     seasonGamesNewestFirst: teamMetricsGames,
     recentGamesNewestFirst: recentClubGames,
     pasInSeasonWindow: pasForTeamWindow,
-    ourStarterId: ourSpId && !isDemoId(ourSpId) ? ourSpId : null,
+    ourStarterId: ourSpId ?? null,
     pitchEventsOurStarter,
     oppStarterVsOur,
     ourStarterSummary,
@@ -378,7 +377,7 @@ export async function fetchReportsGamePayload(
 
   const pas = await getPlateAppearancesByGame(gameId);
   const pitchEvents =
-    pas.length > 0 && !isDemoId(gameId) ? await getPitchEventsForPaIds(pas.map((p) => p.id)) : [];
+    pas.length > 0 ? await getPitchEventsForPaIds(pas.map((p) => p.id)) : [];
 
   const batterIds = [...new Set(pas.map((p) => p.batter_id).filter(Boolean))];
   const starterIds = [game.starting_pitcher_home_id, game.starting_pitcher_away_id].filter(
@@ -396,7 +395,7 @@ export async function fetchReportsGamePayload(
   const postGame = buildPostGameSnapshot(game, pas, new Map(players.map((p) => [p.id, p])), pitchEvents);
 
   const [allGames, allPlayers] = await Promise.all([getCachedGames(), getPlayers()]);
-  const recentGames = allGames.filter((g) => !isDemoId(g.id)).slice(0, 30);
+  const recentGames = allGames.slice(0, 30);
   const recentIds = recentGames.map((g) => g.id);
   const bulkPas =
     recentIds.length > 0 ? await getPlateAppearancesForGames(recentIds) : [];
@@ -429,7 +428,7 @@ export async function fetchTeamTrendsPayload(maxGames = 10): Promise<{
   insights: string[];
 } | { error: string }> {
   const games = await getCachedGames();
-  const clean = games.filter((g) => !isDemoId(g.id)).slice(0, maxGames);
+  const clean = games.slice(0, maxGames);
   if (clean.length === 0) return { points: [], insights: ["Add completed games to see team trends."] };
 
   const ids = clean.map((g) => g.id);

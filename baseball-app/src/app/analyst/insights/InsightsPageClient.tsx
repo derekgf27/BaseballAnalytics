@@ -17,6 +17,7 @@ import {
   TeamTrendsPanel,
 } from "./InsightsDashboardUi";
 
+/** Insights "command center", shown as a section at the bottom of the Analyst dashboard. */
 export function InsightsPageClient({ dashboard: rawDashboard }: { dashboard: InsightsDashboard }) {
   const dashboard = normalizeInsightsDashboard(rawDashboard);
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(() => new Set());
@@ -33,21 +34,23 @@ export function InsightsPageClient({ dashboard: rawDashboard }: { dashboard: Ins
   };
 
   return (
-    <div className="pb-14">
+    <section id="insights" aria-labelledby="insights-heading" className="scroll-mt-6 pb-14">
       <header className="space-y-3 border-b border-[var(--border)] pb-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">
               Analytics command center
             </p>
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Insights</h1>
+            <h2 id="insights-heading" className="font-display text-2xl font-semibold tracking-tight text-[var(--text)]">
+              Insights
+            </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--text-muted)]">
               Scan team health in 15 seconds, act on coaching priorities, then drill into detail when you
               need it.
             </p>
           </div>
           <Link
-            href="/analyst/reports"
+            href="/reports"
             className="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--text)] transition hover:border-[var(--border-focus)] hover:text-[var(--accent)]"
           >
             Export via reports →
@@ -112,6 +115,6 @@ export function InsightsPageClient({ dashboard: rawDashboard }: { dashboard: Ins
           </aside>
         </div>
       )}
-    </div>
+    </section>
   );
 }

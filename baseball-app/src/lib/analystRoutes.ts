@@ -4,6 +4,11 @@ export function analystRecordHref(gameId: string): string {
   return `/analyst/record?gameId=${encodeURIComponent(gameId)}`;
 }
 
+/** Lineup builder with a game preselected. */
+export function analystLineupHref(gameId: string): string {
+  return `/analyst/lineup?gameId=${encodeURIComponent(gameId)}`;
+}
+
 export function analystGameLogHref(gameId: string): string {
   return `/analyst/games/${encodeURIComponent(gameId)}/log`;
 }

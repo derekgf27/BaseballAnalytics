@@ -1,6 +1,5 @@
 import { isSprayChartBipResult } from "@/lib/sprayChartFilters";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
-import { isDemoId } from "../mockData";
 import type { PlateAppearance } from "@/lib/types";
 import { getSupabase } from "./client";
 import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
@@ -19,7 +18,7 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
 > {
   const supabase = await getSupabase();
   if (!supabase || gameIds.length === 0) return [];
-  const clean = gameIds.filter((id) => !isDemoId(id));
+  const clean = gameIds;
   if (clean.length === 0) return [];
   const rows = await fetchAllRowsByIds<{
     game_id: string;
@@ -42,16 +41,14 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
   return rows
     .filter(
       (r) =>
-        !isDemoId(r.game_id) &&
         r.hit_direction != null &&
         r.hit_direction !== "" &&
-        r.batter_id &&
-        !isDemoId(r.batter_id)
+        r.batter_id
     )
     .map((r) => ({
       game_id: r.game_id,
       batter_id: r.batter_id,
-      pitcher_id: r.pitcher_id && !isDemoId(r.pitcher_id) ? r.pitcher_id : null,
+      pitcher_id: r.pitcher_id || null,
       hit_direction: r.hit_direction!,
       result: r.result,
       pitcher_hand: r.pitcher_hand === "L" || r.pitcher_hand === "R" ? r.pitcher_hand : null,
@@ -68,7 +65,7 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
   if (!supabase) return [];
   const roster = await getPlayers();
   const clubPitcherIds = new Set(
-    roster.filter((p) => !isDemoId(p.id) && isClubRosterPlayer(p) && isPitcherPlayer(p)).map((p) => p.id)
+    roster.filter((p) => isClubRosterPlayer(p) && isPitcherPlayer(p)).map((p) => p.id)
   );
   if (clubPitcherIds.size === 0) return [];
   const rows = await fetchAllRows<{
@@ -87,14 +84,12 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
   return rows
     .filter(
       (r) =>
-        !isDemoId(r.game_id) &&
         r.pitcher_id &&
         clubPitcherIds.has(r.pitcher_id) &&
         isSprayChartBipResult(r.result) &&
         r.hit_direction != null &&
         r.hit_direction !== "" &&
-        r.batter_id &&
-        !isDemoId(r.batter_id)
+        r.batter_id
     )
     .map((r) => ({
       game_id: r.game_id,
@@ -130,12 +125,10 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
   );
   return rows.filter(
     (r) =>
-      !isDemoId(r.game_id) &&
       isSprayChartBipResult(r.result) &&
       r.hit_direction != null &&
       r.hit_direction !== "" &&
-      r.batter_id &&
-      !isDemoId(r.batter_id)
+      r.batter_id
   ).map((r) => ({
     ...r,
     hit_direction: r.hit_direction!,
@@ -165,7 +158,7 @@ export async function getTeamPlateAppearancesForCharts(): Promise<
   if (!supabase) return [];
   const roster = await getPlayers();
   const clubBatterIds = new Set(
-    roster.filter((p) => !isDemoId(p.id) && isClubRosterPlayer(p) && !isPitcherPlayer(p)).map((p) => p.id)
+    roster.filter((p) => isClubRosterPlayer(p) && !isPitcherPlayer(p)).map((p) => p.id)
   );
   if (clubBatterIds.size === 0) return [];
   const rows = await fetchAllRowsByIds<{
@@ -192,7 +185,7 @@ export async function getTeamPlateAppearancesForCharts(): Promise<
     { label: "getTeamPlateAppearancesForCharts" }
   );
   return rows
-    .filter((r) => !isDemoId(r.game_id) && clubBatterIds.has(r.batter_id))
+    .filter((r) => clubBatterIds.has(r.batter_id))
     .map((r) => ({
       ...r,
       batted_ball_type: r.batted_ball_type ?? null,

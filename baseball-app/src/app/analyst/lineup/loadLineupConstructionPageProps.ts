@@ -27,7 +27,10 @@ function buildInitialGameLineup(
 }
 
 /** Shared server props for Analyst + Coach lineup builder (games dropdown, per-game save). */
-export async function loadLineupConstructionPageProps(): Promise<LineupConstructionClientProps> {
+export async function loadLineupConstructionPageProps(
+  /** Preselect this game (e.g. `?gameId=` from the Games page); falls back to the first open game. */
+  requestedGameId?: string | null
+): Promise<LineupConstructionClientProps> {
   const [allPlayers, games, savedLineups] = await Promise.all([
     getCachedPlayers(),
     getCachedGames(),
@@ -40,7 +43,10 @@ export async function loadLineupConstructionPageProps(): Promise<LineupConstruct
   const battingStatsWithSplits = await getBattingStatsWithSplitsForPlayers(playerIds);
 
   let initialGameLineup: InitialGameLineupSlot[] = [];
-  const initialGame = games.find((g) => !isGameFinalized(g)) ?? null;
+  const requestedGame = requestedGameId
+    ? games.find((g) => g.id === requestedGameId && !isGameFinalized(g)) ?? null
+    : null;
+  const initialGame = requestedGame ?? games.find((g) => !isGameFinalized(g)) ?? null;
 
   if (initialGame) {
     const rows = await getGameLineup(initialGame.id);

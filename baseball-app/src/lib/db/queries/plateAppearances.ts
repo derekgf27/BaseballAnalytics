@@ -1,4 +1,3 @@
-import { isDemoId } from "../mockData";
 import type { PlateAppearance, PitchEventDraft } from "@/lib/types";
 import { PLATE_APPEARANCE_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
@@ -16,7 +15,7 @@ function sortNewestFirst(rows: PlateAppearance[]): PlateAppearance[] {
 
 export async function getPlateAppearancesByGame(gameId: string): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId)) return [];
+  if (!supabase) return [];
   const { data } = await supabase
     .from("plate_appearances")
     .select(PLATE_APPEARANCE_COLUMNS)
@@ -31,7 +30,7 @@ export async function getPlateAppearancesByGame(gameId: string): Promise<PlateAp
 export async function getPlateAppearancesForGames(gameIds: string[]): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
   if (!supabase || gameIds.length === 0) return [];
-  const clean = gameIds.filter((id) => !isDemoId(id));
+  const clean = gameIds;
   if (clean.length === 0) return [];
   const rows = await fetchAllRowsByIds<PlateAppearance>(
     clean,
@@ -50,7 +49,7 @@ export async function getPlateAppearancesForGames(gameIds: string[]): Promise<Pl
 
 export async function getPlateAppearancesByBatter(batterId: string): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(batterId)) return [];
+  if (!supabase) return [];
   return fetchAllRows<PlateAppearance>(
     () =>
       supabase
@@ -65,7 +64,7 @@ export async function getPlateAppearancesByBatter(batterId: string): Promise<Pla
 
 export async function getPlateAppearancesByPitcher(pitcherId: string): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(pitcherId)) return [];
+  if (!supabase) return [];
   return fetchAllRows<PlateAppearance>(
     () =>
       supabase
@@ -84,7 +83,7 @@ export async function getPlateAppearancesForBatterVsPitcher(
   pitcherId: string
 ): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(batterId) || isDemoId(pitcherId)) return [];
+  if (!supabase) return [];
   return fetchAllRows<PlateAppearance>(
     () =>
       supabase
@@ -103,7 +102,7 @@ export async function getPlateAppearancesForBatterVsPitcher(
 export async function getPlateAppearancesByBatters(batterIds: string[]): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
   if (!supabase || batterIds.length === 0) return [];
-  const ids = batterIds.filter((id) => !isDemoId(id));
+  const ids = batterIds;
   if (ids.length === 0) return [];
   const rows = await fetchAllRowsByIds<PlateAppearance>(
     ids,
@@ -117,7 +116,7 @@ export async function getPlateAppearancesByBatters(batterIds: string[]): Promise
 export async function getPlateAppearancesByPitchers(pitcherIds: string[]): Promise<PlateAppearance[]> {
   const supabase = await getSupabase();
   if (!supabase || pitcherIds.length === 0) return [];
-  const ids = pitcherIds.filter((id) => !isDemoId(id));
+  const ids = pitcherIds;
   if (ids.length === 0) return [];
   const rows = await fetchAllRowsByIds<PlateAppearance>(
     ids,
@@ -204,7 +203,7 @@ export async function deletePlateAppearance(paId: string): Promise<boolean> {
 
 export async function getPlateAppearanceById(paId: string): Promise<PlateAppearance | null> {
   const supabase = await getSupabase();
-  if (!supabase || !paId || isDemoId(paId)) return null;
+  if (!supabase || !paId) return null;
   const { data, error } = await supabase.from("plate_appearances").select(PLATE_APPEARANCE_COLUMNS).eq("id", paId).maybeSingle();
   if (error) throw new Error(error.message);
   return (data ?? null) as PlateAppearance | null;
@@ -225,7 +224,7 @@ export async function updatePlateAppearanceRow(
   >
 ): Promise<PlateAppearance | null> {
   const supabase = await getSupabase();
-  if (!supabase || !paId || isDemoId(paId)) return null;
+  if (!supabase || !paId) return null;
   const { data, error } = await supabase
     .from("plate_appearances")
     .update(updates)

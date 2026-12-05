@@ -26,7 +26,6 @@ import {
   linkPitchTrackerGroupToPlateAppearance,
 } from "@/lib/db/queries";
 import { mergeTrackerPitchesIntoPitchEvents } from "@/lib/compute/pitchTrackerCount";
-import { isDemoId } from "@/lib/db/mockData";
 import { revalidateGamesListCache } from "@/lib/db/revalidateLists";
 import { requireWritableAnalystAccess, requireAppAccess } from "@/lib/auth/requireRole";
 
@@ -99,7 +98,6 @@ export async function linkPitchTrackerGroupToPaAction(
   if (!trackerGroupId?.trim() || !paId?.trim()) {
     return { ok: false, error: "Missing tracker group or PA id" };
   }
-  if (isDemoId(paId)) return { ok: true };
   try {
     await linkPitchTrackerGroupToPlateAppearance(trackerGroupId, paId);
     return { ok: true };
@@ -154,7 +152,6 @@ export async function saveRecordGameLineupAction(
   slots: { player_id: string; position?: string | null }[]
 ): Promise<{ ok: boolean; error?: string }> {
   await requireWritableAnalystAccess();
-  if (isDemoId(gameId)) return { ok: false, error: "Cannot edit demo game." };
   try {
     await replaceGameLineup(gameId, side, slots);
     return { ok: true };
@@ -170,7 +167,6 @@ export async function setGameStartingPitcherIfEmptyAction(
   pitcherId: string
 ): Promise<{ ok: boolean; error?: string }> {
   await requireWritableAnalystAccess();
-  if (isDemoId(gameId)) return { ok: false, error: "Cannot edit demo game." };
   const game = await getGame(gameId);
   if (!game) return { ok: false, error: "Game not found." };
   const existing =
@@ -201,7 +197,6 @@ export async function finalizeGameScoreAction(
   }
 ): Promise<{ ok: boolean; error?: string }> {
   await requireWritableAnalystAccess();
-  if (isDemoId(gameId)) return { ok: false, error: "Cannot finalize demo game." };
   try {
     const winId = options?.winningPitcherId?.trim() || null;
     let saveId = options?.savePitcherId?.trim() || null;
@@ -231,6 +226,6 @@ export async function fetchMatchupPriorPasAction(
   await requireAppAccess();
   const b = batterId.trim();
   const p = pitcherId.trim();
-  if (!b || !p || isDemoId(b) || isDemoId(p)) return [];
+  if (!b || !p) return [];
   return getPlateAppearancesForBatterVsPitcher(b, p);
 }

@@ -1,4 +1,3 @@
-import { isDemoId } from "../mockData";
 import type { PitchEvent, PlateAppearance } from "@/lib/types";
 import { getPitchEventsForPaIds } from "./pitchEvents";
 import { getPlateAppearancesByBatters, getPlateAppearancesByPitchers } from "./plateAppearances";
@@ -11,7 +10,7 @@ export type HitterReportSprayData = {
 
 /** Batched PA + pitch-event loads for multi-player hitter PDF reports (replaces per-player N+1). */
 export async function getHitterReportSprayData(playerIds: string[]): Promise<HitterReportSprayData> {
-  const ids = [...new Set(playerIds.filter((id) => id && !isDemoId(id)))];
+  const ids = [...new Set(playerIds.filter((id) => id))];
   const empty = (): HitterReportSprayData => ({
     pasByBatter: {},
     pasByPitcher: {},

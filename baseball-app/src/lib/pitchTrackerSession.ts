@@ -1,3 +1,5 @@
+import { writeLocalStorageItem } from "@/hooks/useLocalStorageItem";
+
 export function pitchTrackerGroupStorageKey(gameId: string): string {
   return `ba_pitch_tracker_group_${gameId}`;
 }
@@ -11,13 +13,10 @@ export function readStoredPitchTrackerGroupId(gameId: string): string | null {
   }
 }
 
+/** Writes notify `useLocalStorageItem` subscribers (the Record page reads through that hook). */
 export function writeStoredPitchTrackerGroupId(gameId: string, groupId: string): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(pitchTrackerGroupStorageKey(gameId), groupId);
-  } catch {
-    /* ignore */
-  }
+  writeLocalStorageItem(pitchTrackerGroupStorageKey(gameId), groupId);
 }
 
 export function newPitchTrackerGroupId(): string {

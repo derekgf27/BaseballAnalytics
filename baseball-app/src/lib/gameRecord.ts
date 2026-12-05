@@ -1,4 +1,3 @@
-import { isDemoId } from "@/lib/db/mockData";
 import type { Game, PlateAppearance } from "@/lib/types";
 
 /** Both final scores set on the game row — recording UI is locked; use Log for row edits or clear scores to reopen Record. */
@@ -77,11 +76,11 @@ export function pitcherIdsForTeamSide(
 ): string[] {
   const set = new Set<string>();
   const sp = side === "home" ? game.starting_pitcher_home_id : game.starting_pitcher_away_id;
-  if (sp && !isDemoId(sp)) set.add(sp);
+  if (sp) set.add(sp);
   for (const pa of pas) {
     if (pa.game_id !== game.id) continue;
     const pid = pa.pitcher_id;
-    if (!pid || isDemoId(pid)) continue;
+    if (!pid) continue;
     if (defenseSideFromPaInningHalf(pa) === side) set.add(pid);
   }
   return [...set];

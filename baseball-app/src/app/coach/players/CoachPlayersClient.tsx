@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { coachChartsHref, coachComparePlayersHref } from "@/lib/coachRoutes";
 import type { Player } from "@/lib/types";
 
 interface CoachPlayersClientProps {
@@ -20,6 +21,20 @@ export function CoachPlayersClient({ players }: CoachPlayersClientProps) {
         <p className="mt-1 text-sm text-[var(--text-muted)]">
           Tap a player for strengths, stats, and notes.
         </p>
+        <nav className="mt-3 flex flex-wrap gap-2" aria-label="More player tools">
+          <Link
+            href={coachComparePlayersHref()}
+            className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+          >
+            Compare players
+          </Link>
+          <Link
+            href={coachChartsHref()}
+            className="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+          >
+            Charts
+          </Link>
+        </nav>
       </header>
 
       {players.length === 0 ? (

@@ -264,7 +264,7 @@ export function FinalizeGameModal({
                 <p className="mt-1 text-xs leading-relaxed text-amber-100/90">
                   {pasMissingHalfCount} plate appearance{pasMissingHalfCount === 1 ? "" : "s"}{" "}
                   {pasMissingHalfCount === 1 ? "has" : "have"} no top/bottom half set. Linescore-style checks and
-                  pitcher-side detection may be wrong until those rows are corrected in Log.
+                  pitcher-side detection may be wrong until those rows are corrected in Edit PAs.
                 </p>
               </div>
             ) : null}

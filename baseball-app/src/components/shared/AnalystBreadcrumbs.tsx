@@ -19,7 +19,7 @@ const STATIC_LABELS: Record<string, string> = {
   charts: "Charts",
   insights: "Insights",
   record: "Record",
-  log: "Log",
+  log: "Edit PAs",
   review: "Review",
 };
 

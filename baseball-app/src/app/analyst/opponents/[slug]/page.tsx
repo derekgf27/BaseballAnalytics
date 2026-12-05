@@ -10,7 +10,6 @@ import {
   getTrackedOpponentNames,
   getPitchEventsForPaIds,
 } from "@/lib/db/queries";
-import { isDemoId } from "@/lib/db/mockData";
 import { comparePlayersByLastNameThenFull } from "@/lib/playerSort";
 import {
   gamesVsOpponent,
@@ -157,7 +156,6 @@ export default async function OpponentDetailPage({
     }
 
     const rosterPlayerIds = [...taggedPlayerIds]
-      .filter((id) => !isDemoId(id))
       .filter((id) => {
         const pl = players.find((p) => p.id === id);
         return pl && !isPitcherPlayer(pl);

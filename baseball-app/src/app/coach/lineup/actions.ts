@@ -1,7 +1,6 @@
 "use server";
 
 import { getGameLineup, getSavedLineupWithSlots, replaceGameLineup, deleteSavedLineup } from "@/lib/db/queries";
-import { isDemoId } from "@/lib/db/mockData";
 import { demoMutationBlocked } from "@/lib/demoMode";
 import type { LineupSide } from "@/lib/types";
 
@@ -10,7 +9,6 @@ export async function fetchGameLineupForCoach(
   gameId: string,
   side: LineupSide
 ): Promise<{ slot: number; player_id: string; position: string | null }[]> {
-  if (isDemoId(gameId)) return [];
   const rows = (await getGameLineup(gameId)).filter((s) => s.side === side);
   const bySlot = new Map<number, (typeof rows)[0]>();
   for (const s of rows) {
@@ -33,7 +31,6 @@ export async function saveGameLineupForCoachAction(
 ): Promise<{ ok: boolean; error?: string }> {
   const blocked = demoMutationBlocked();
   if (blocked) return blocked;
-  if (isDemoId(gameId)) return { ok: false, error: "Cannot edit demo game." };
   try {
     await replaceGameLineup(gameId, side, slots);
     return { ok: true };
@@ -47,7 +44,6 @@ export async function saveGameLineupForCoachAction(
 export async function fetchSavedLineupSlotsForCoach(
   lineupId: string
 ): Promise<{ slot: number; player_id: string; position: string | null }[]> {
-  if (isDemoId(lineupId)) return [];
   const saved = await getSavedLineupWithSlots(lineupId);
   if (!saved?.slots?.length) return [];
   return [...saved.slots].sort((a, b) => a.slot - b.slot).map((s) => ({
@@ -60,6 +56,5 @@ export async function fetchSavedLineupSlotsForCoach(
 /** Delete a saved lineup template (from coach page). */
 export async function deleteSavedLineupForCoach(id: string): Promise<void> {
   if (demoMutationBlocked()) return;
-  if (isDemoId(id)) return;
   await deleteSavedLineup(id);
 }

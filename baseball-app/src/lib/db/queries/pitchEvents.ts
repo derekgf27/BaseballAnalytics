@@ -1,5 +1,4 @@
 import { clampPitchCountBefore } from "@/lib/compute/pitchSequence";
-import { isDemoId } from "../mockData";
 import type { PitchEvent, PitchEventDraft, PitchTrackerPitch } from "@/lib/types";
 import { PITCH_EVENT_COLUMNS, PITCH_TRACKER_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
@@ -29,7 +28,7 @@ export async function getPitchEventsForGame(gameId: string): Promise<PitchEvent[
   const pasOrdered = await getPlateAppearancesByGame(gameId);
   if (pasOrdered.length === 0) return [];
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId)) return [];
+  if (!supabase) return [];
   const paIds = pasOrdered.map((p) => p.id);
   const paOrder = new Map<string, number>();
   pasOrdered.forEach((p, i) => paOrder.set(p.id, i));
@@ -52,7 +51,7 @@ export async function getPitchEventsForGame(gameId: string): Promise<PitchEvent[
 
 export async function getPitchTrackerPitchesForGame(gameId: string): Promise<PitchTrackerPitch[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId)) return [];
+  if (!supabase) return [];
   return fetchAllRows<PitchTrackerPitch>(
     () =>
       supabase
@@ -83,7 +82,7 @@ export function pitchEventInsertRows(rows: PitchEventDraft[]) {
 export async function insertPitchEventsForPa(paId: string, rows: PitchEventDraft[]): Promise<void> {
   if (rows.length === 0) return;
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(paId)) return;
+  if (!supabase) return;
   const payload = pitchEventInsertRows(rows).map((r) => ({ pa_id: paId, ...r }));
   const { error } = await supabase.from("pitch_events").insert(payload);
   if (error) throw new Error(error.message);

@@ -21,7 +21,6 @@ import {
 } from "@/lib/compute/gameVenueSplits";
 import { groupPitchEventsByPaId, mergeContactProfileIntoPitchingRates } from "@/lib/compute/contactProfileFromPas";
 import { mergePitchTypeTeamProfileFromLines } from "@/lib/compute/pitchTypeProfileFromPas";
-import { isDemoId } from "@/lib/db/mockData";
 import { isGameFinalized } from "@/lib/gameRecord";
 import { REGULATION_INNINGS } from "@/lib/leagueConfig";
 import type {
@@ -159,7 +158,7 @@ function inferPitcherIdForRunCharge(pas: PlateAppearance[]): string | null {
   let id: string | null = null;
   for (const pa of pas) {
     const p = pa.pitcher_id;
-    if (!p || isDemoId(p)) continue;
+    if (!p) continue;
     if (id == null) id = p;
     else if (id !== p) return null;
   }
@@ -206,7 +205,7 @@ export function inheritedRunnersBequeathedForPitcher(
   pitcherId: string,
   allPasInScope: PlateAppearance[]
 ): number {
-  if (!pitcherId || isDemoId(pitcherId)) return 0;
+  if (!pitcherId) return 0;
   const byGame = new Map<string, PlateAppearance[]>();
   for (const pa of allPasInScope) {
     const gid = pa.game_id;
@@ -237,7 +236,7 @@ export function inheritedRunnersBequeathedTeamTotal(
 ): number {
   let sum = 0;
   for (const pid of rosterPitcherIds) {
-    if (!pid || isDemoId(pid)) continue;
+    if (!pid) continue;
     sum += inheritedRunnersBequeathedForPitcher(pid, allPasForGames);
   }
   return sum;
@@ -317,13 +316,12 @@ export function countOfficialPitchDecisionsFromGames(
   pitcherId: string | null | undefined,
   games: Game[]
 ): { wins: number; losses: number; saves: number } {
-  if (!pitcherId || isDemoId(pitcherId)) return { wins: 0, losses: 0, saves: 0 };
+  if (!pitcherId) return { wins: 0, losses: 0, saves: 0 };
   let wins = 0;
   let losses = 0;
   let saves = 0;
   for (const g of games) {
     if (!isGameFinalized(g)) continue;
-    if (isDemoId(g.id)) continue;
     if (g.winning_pitcher_id === pitcherId) wins += 1;
     if (g.losing_pitcher_id === pitcherId) losses += 1;
     if (g.save_pitcher_id === pitcherId) saves += 1;
@@ -833,7 +831,7 @@ export function computePitchingStatsWithSplitsForRoster(
     : new Map<string, "home" | "away">();
   const byPitcher = new Map<string, PlateAppearance[]>();
   for (const pa of pas) {
-    if (!pa.pitcher_id || isDemoId(pa.pitcher_id)) continue;
+    if (!pa.pitcher_id) continue;
     const list = byPitcher.get(pa.pitcher_id) ?? [];
     list.push(pa);
     byPitcher.set(pa.pitcher_id, list);
@@ -841,7 +839,6 @@ export function computePitchingStatsWithSplitsForRoster(
 
   const result: Record<string, PitchingStatsWithSplits> = {};
   for (const playerId of pitcherIds) {
-    if (isDemoId(playerId)) continue;
     const list = byPitcher.get(playerId) ?? [];
     const starters = starterGameIdsByPlayer.get(playerId) ?? new Set<string>();
   const { pasL, pasR } = platoonPitchingPasSplits(list, batterBatsById);

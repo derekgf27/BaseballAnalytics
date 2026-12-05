@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { isDemoId } from "@/lib/db/mockData";
 import { dataEditBlockedMessage } from "@/lib/demoMode";
 import {
   createGameWithLineupAction,
@@ -25,8 +24,8 @@ import type { Game, Player } from "@/lib/types";
 import { OpponentLineupModal } from "@/components/analyst/OpponentLineupModal";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import {
-  analystGameLogHref,
   analystGameReviewHref,
+  analystLineupHref,
   analystRecordHref,
 } from "@/lib/analystRoutes";
 import { defaultClubTeamNameFromGames } from "@/lib/defaultClubTeamName";
@@ -65,9 +64,12 @@ export function GamesPageClient({
 
   const refresh = () => router.refresh();
 
-  useEffect(() => {
+  // Take fresh server data after router.refresh() (adjusted during render).
+  const [prevInitialGames, setPrevInitialGames] = useState(initialGames);
+  if (initialGames !== prevInitialGames) {
+    setPrevInitialGames(initialGames);
     setGames(initialGames);
-  }, [initialGames]);
+  }
 
   useEffect(() => {
     if (!isFormOpen) return;
@@ -125,19 +127,8 @@ export function GamesPageClient({
         setGames((prev) => [created, ...prev]);
         setEditingGame(null);
         setShowAddForm(false);
-        const hasOpp = opponentSlots && opponentSlots.length > 0;
-        const hasOur = !!ourCustom;
-        showFlash({
-          type: "ok",
-          text: hasOpp && hasOur
-            ? "Game added with both lineups."
-            : hasOpp
-              ? "Game added with opponent lineup."
-              : hasOur
-                ? "Game added with club lineup."
-                : "Game added.",
-        });
-        refresh();
+        // Next step for a new game: set our lineup in the Lineup builder (the one place it is edited).
+        router.push(analystLineupHref(created.id));
       } catch (e) {
         const raw = e instanceof Error ? e.message : String(e);
         const rlsHint =
@@ -264,38 +255,16 @@ export function GamesPageClient({
                     ({g.final_score_away}-{g.final_score_home})
                   </span>
                 )}
-                {isDemoId(g.id) && (
-                  <span className="rounded px-2 py-0.5 text-xs opacity-80" style={{ background: "var(--warning-dim)", color: "var(--warning)" }}>
-                    Demo
-                  </span>
-                )}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
+                {/* One main action: Record while the game is open, Review once it is final. Edit PAs / box score are linked from both. */}
                 <Link
-                  href={analystGameLogHref(g.id)}
-                  className="font-display inline-flex min-h-[40px] items-center rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-semibold tracking-wide text-[var(--text)] transition hover:border-[var(--accent)]/50 hover:text-[var(--accent)]"
+                  href={finalized ? analystGameReviewHref(g.id) : analystRecordHref(g.id)}
+                  className="font-display inline-flex min-h-[40px] items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
                 >
-                  Log
+                  {finalized ? "Review" : "Record"}
                 </Link>
-                {!finalized && (
-                  <Link
-                    href={analystRecordHref(g.id)}
-                    className="font-display inline-flex min-h-[40px] items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
-                  >
-                    Record
-                  </Link>
-                )}
-                <Link
-                  href={analystGameReviewHref(g.id)}
-                  className={`inline-flex min-h-[40px] items-center rounded-lg px-3 py-1.5 text-sm font-medium transition hover:opacity-90 ${
-                    finalized
-                      ? "font-display bg-[var(--accent)] font-semibold tracking-wide text-[var(--bg-base)]"
-                      : "border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text)]"
-                  }`}
-                >
-                  Review
-                </Link>
-                {canEdit && !isDemoId(g.id) && !finalized ? (
+                {canEdit && !finalized ? (
                   <button
                     type="button"
                     onClick={() => { setEditingGame(g); setShowAddForm(false); }}
@@ -354,11 +323,8 @@ function GameForm({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteGameConfirmOpen, setDeleteGameConfirmOpen] = useState(false);
-  const [ourLineupModalOpen, setOurLineupModalOpen] = useState(false);
-  const [ourModalInitialSlots, setOurModalInitialSlots] = useState<{ player_id: string; position: string | null }[]>([]);
-  const [ourLineupModalTitle, setOurLineupModalTitle] = useState("Lineup");
-  const [ourModalOpening, setOurModalOpening] = useState(false);
-  const [ourOrderedSlots, setOurOrderedSlots] = useState<{ player_id: string; position: string | null }[]>([]);
+  /** Players in our saved lineup for this game (count only — the lineup itself is edited in the Lineup builder). */
+  const [ourLineupCount, setOurLineupCount] = useState<number | null>(null);
   const [opponentModalOpen, setOpponentModalOpen] = useState(false);
   const [opponentOrderedSlots, setOpponentOrderedSlots] = useState<{ player_id: string; position: string | null }[]>([]);
   /** Our club vs opponent starters (stable columns); mapped to home/away IDs on save. */
@@ -415,24 +381,32 @@ function GameForm({
     }
   }
 
-  useEffect(() => {
-    if (!game?.id) return;
-    setOurSide(game.our_side);
-    setOurTeam(game.our_side === "home" ? game.home_team : game.away_team);
-    setOpponent(game.our_side === "home" ? game.away_team : game.home_team);
-  }, [game?.id, game?.our_side, game?.home_team, game?.away_team]);
+  // Reset the form when a different game (or its saved matchup) is loaded — adjusted during render.
+  const gameFieldsKey = game ? `${game.id}|${game.our_side}|${game.home_team}|${game.away_team}` : null;
+  const [prevGameFieldsKey, setPrevGameFieldsKey] = useState(gameFieldsKey);
+  if (gameFieldsKey !== prevGameFieldsKey) {
+    setPrevGameFieldsKey(gameFieldsKey);
+    if (game) {
+      setOurSide(game.our_side);
+      setOurTeam(game.our_side === "home" ? game.home_team : game.away_team);
+      setOpponent(game.our_side === "home" ? game.away_team : game.home_team);
+    }
+  }
+  const gameIdKey = game?.id ?? null;
+  const [prevGameIdKey, setPrevGameIdKey] = useState(gameIdKey);
+  if (gameIdKey !== prevGameIdKey) {
+    setPrevGameIdKey(gameIdKey);
+    setOpponentUseCustom(false);
+    setFormError(null);
+    setOurLineupCount(null);
+    setOpponentOrderedSlots([]);
+  }
 
   useEffect(() => {
-    if (!game?.id) {
-      setOurOrderedSlots([]);
-      return;
-    }
+    if (!game?.id) return;
     let cancelled = false;
     fetchGameLineupSlots(game.id).then((rows) => {
-      if (cancelled) return;
-      setOurOrderedSlots(
-        rows.map((s) => ({ player_id: s.player_id, position: s.position ?? null }))
-      );
+      if (!cancelled) setOurLineupCount(rows.length);
     });
     return () => {
       cancelled = true;
@@ -440,15 +414,7 @@ function GameForm({
   }, [game?.id]);
 
   useEffect(() => {
-    setOpponentUseCustom(false);
-    setFormError(null);
-  }, [game?.id]);
-
-  useEffect(() => {
-    if (!game?.id) {
-      setOpponentOrderedSlots([]);
-      return;
-    }
+    if (!game?.id) return;
     let cancelled = false;
     fetchOpponentGameLineupSlots(game.id).then((rows) => {
       if (cancelled) return;
@@ -473,37 +439,6 @@ function GameForm({
   /** Dropdown when we have known opponents; legacy edits with unlisted names keep a text field. */
   const useOpponentSelect = opponentOptions.length > 0 && (!isEditing || isInOpponentList);
 
-  async function buildOurLineupPreview(): Promise<{
-    ordered: { player_id: string; position: string | null }[];
-    title: string;
-  }> {
-    if (game?.id) {
-      const slots = await fetchGameLineupSlots(game.id);
-      return {
-        ordered: slots.map((s) => ({ player_id: s.player_id, position: s.position ?? null })),
-        title: "Lineup",
-      };
-    }
-    return { ordered: [], title: "Lineup" };
-  }
-
-  async function openOurLineupModal() {
-    setOurModalOpening(true);
-    try {
-      if (ourOrderedSlots.length > 0) {
-        setOurModalInitialSlots(ourOrderedSlots);
-        setOurLineupModalOpen(true);
-        return;
-      }
-      const { ordered, title } = await buildOurLineupPreview();
-      setOurModalInitialSlots(ordered);
-      setOurLineupModalTitle(title);
-      setOurLineupModalOpen(true);
-    } finally {
-      setOurModalOpening(false);
-    }
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const home_team = our_side === "home" ? our_team.trim() : opponent.trim();
@@ -523,7 +458,6 @@ function GameForm({
     }
     setFormError(null);
     setSaving(true);
-    const ourOverride = ourOrderedSlots.length > 0 ? ourOrderedSlots : null;
     await onSave(
       {
         date,
@@ -546,8 +480,7 @@ function GameForm({
         ? opponentOrderedSlots
         : opponentOrderedSlots.length > 0
           ? opponentOrderedSlots
-          : null,
-      ourOverride
+          : null
     );
     setSaving(false);
   };
@@ -804,15 +737,24 @@ function GameForm({
                   {our_team.trim() || "—"}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void openOurLineupModal()}
-                disabled={ourModalOpening}
-                className={lineupActionBtn}
-                aria-label={`Edit ${our_team.trim() || "club"} lineup`}
-              >
-                {ourModalOpening ? "Opening…" : "Edit lineup"}
-              </button>
+              {game ? (
+                <>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {ourLineupCount == null
+                      ? "Loading…"
+                      : ourLineupCount > 0
+                        ? `${ourLineupCount} players set`
+                        : "No lineup set yet"}
+                  </p>
+                  <Link href={analystLineupHref(game.id)} className={`${lineupActionBtn} text-center`}>
+                    Edit in Lineup builder
+                  </Link>
+                </>
+              ) : (
+                <p className="mt-auto text-xs text-[var(--text-muted)]">
+                  After you add the game, the Lineup builder opens so you can set it.
+                </p>
+              )}
             </div>
 
             <div className={lineupCard}>
@@ -880,19 +822,6 @@ function GameForm({
           ) : null}
         </div>
       </footer>
-
-      <OpponentLineupModal
-        variant="our"
-        open={ourLineupModalOpen}
-        onClose={() => setOurLineupModalOpen(false)}
-        opponentName=""
-        players={activePlayers}
-        initialOrderedSlots={ourModalInitialSlots}
-        lineupTitle={ourLineupModalTitle}
-        onConfirm={(slots) => {
-          setOurOrderedSlots(slots);
-        }}
-      />
 
       <OpponentLineupModal
         open={opponentModalOpen}

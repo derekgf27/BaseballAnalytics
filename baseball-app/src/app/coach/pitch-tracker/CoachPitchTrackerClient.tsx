@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalStorageItem, writeLocalStorageItem } from "@/hooks/useLocalStorageItem";
+import { useNetworkOnline } from "@/hooks/useNetworkOnline";
 import {
   useCallback,
   useEffect,
@@ -25,7 +27,6 @@ import {
 } from "@/lib/compute/pitchSequence";
 import type { PitchSequenceEntry } from "@/lib/compute/pitchSequence";
 import { pitchingStatsFromPAs } from "@/lib/compute/pitchingStats";
-import { isDemoId } from "@/lib/db/mockData";
 import { isDemoMode } from "@/lib/demoMode";
 import { isGameFinalized } from "@/lib/gameRecord";
 import { pickCoachDashboardGame, sortGamesForCoachSelect } from "@/lib/coachGamePick";
@@ -222,7 +223,7 @@ async function ensurePitchTrackerGroupOnGame(
   supabase: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>,
   gameId: string
 ): Promise<string> {
-  if (isDemoMode() || isDemoId(gameId)) {
+  if (isDemoMode()) {
     return crypto.randomUUID();
   }
   const { data: row, error: readErr } = await supabase
@@ -429,7 +430,12 @@ function CoachPitchPad({
   const [error, setError] = useState<string | null>(null);
   const [pitchSnap, setPitchSnap] = useState<CoachPitcherSnapshotUi | null>(null);
   const [pitchSnapLoading, setPitchSnapLoading] = useState(false);
-  const [batterProfile, setBatterProfile] = useState<CoachBatterProfile | null>(null);
+  /** Batter name / jersey / bats, tagged with the batter it was loaded for. */
+  const [batterProfileFor, setBatterProfileFor] = useState<{
+    id: string;
+    profile: CoachBatterProfile | null;
+  } | null>(null);
+  const batterProfile = batterId && batterProfileFor?.id === batterId ? batterProfileFor.profile : null;
   const [opponentLineupByPlayerId, setOpponentLineupByPlayerId] = useState<
     Record<string, CoachLineupBatterEntry>
   >({});
@@ -437,14 +443,13 @@ function CoachPitchPad({
     Record<string, CoachLineupBatterEntry>
   >({});
   const [opponentLineupLoading, setOpponentLineupLoading] = useState(false);
-  const [lineupCollapsed, setLineupCollapsed] = useState(false);
+  const lineupCollapsed = useLocalStorageItem(COACH_LINEUP_COLLAPSED_KEY) === "1";
   /** Player ids on our lineup for this game; `null` while resolving (block pitch types until known). */
   const [ourLineupPlayerIds, setOurLineupPlayerIds] = useState<Set<string> | null>(null);
   /** Our starter — fallback for full-game pitcher panel while we hit (before a defensive half). */
   const [ourPitcherStarterId, setOurPitcherStarterId] = useState<string | null>(null);
   /** Opponent starter — fallback for offense pitcher panel before mound sync. */
   const [opponentStarterId, setOpponentStarterId] = useState<string | null>(null);
-  const ourPitcherIdRef = useRef<string | null>(null);
   /** Completed PAs in this game: this batter vs current mound pitcher (Record). */
   const [batterIntelPas, setBatterIntelPas] = useState<PlateAppearance[]>([]);
   const [batterIntelEvents, setBatterIntelEvents] = useState<PitchEvent[]>([]);
@@ -453,7 +458,7 @@ function CoachPitchPad({
   const [pitcherGamePas, setPitcherGamePas] = useState<PlateAppearance[]>([]);
   const [pitcherGameEvents, setPitcherGameEvents] = useState<PitchEvent[]>([]);
   const [pitcherGameIntelLoading, setPitcherGameIntelLoading] = useState(false);
-  const [networkOnline, setNetworkOnline] = useState(true);
+  const networkOnline = useNetworkOnline();
   /** Pitches table realtime subscription — false while reconnecting / error. */
   const [pitchesRealtimeOk, setPitchesRealtimeOk] = useState(true);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -473,15 +478,15 @@ function CoachPitchPad({
   const lineupGuardLoading = ourLineupPlayerIds === null;
   const isOurTeamBatting = !!(batterId && ourLineupPlayerIds && ourLineupPlayerIds.has(batterId));
 
-  useEffect(() => {
-    if (!isOurTeamBatting && pitcherId) ourPitcherIdRef.current = pitcherId;
-  }, [isOurTeamBatting, pitcherId]);
+  /** Our last pitcher seen on defense, kept while we bat (adjusted during render). */
+  const [lastOurPitcherId, setLastOurPitcherId] = useState<string | null>(null);
+  if (!isOurTeamBatting && pitcherId && pitcherId !== lastOurPitcherId) {
+    setLastOurPitcherId(pitcherId);
+  }
 
   /** Full-game pitcher panel on defense — our arm from Record sync. */
-  const ourPitcherId = useMemo(() => {
-    if (!isOurTeamBatting && pitcherId) return pitcherId;
-    return ourPitcherIdRef.current ?? ourPitcherStarterId;
-  }, [isOurTeamBatting, pitcherId, ourPitcherStarterId]);
+  const ourPitcherId =
+    !isOurTeamBatting && pitcherId ? pitcherId : (lastOurPitcherId ?? ourPitcherStarterId);
 
   /** Pitcher shown in the header / mix panel (opponent when we hit). */
   const panelPitcherId = useMemo(() => {
@@ -497,32 +502,8 @@ function CoachPitchPad({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
-    const sync = () => setNetworkOnline(navigator.onLine);
-    sync();
-    window.addEventListener("online", sync);
-    window.addEventListener("offline", sync);
-    return () => {
-      window.removeEventListener("online", sync);
-      window.removeEventListener("offline", sync);
-    };
-  }, []);
-
-  useEffect(() => {
-    try {
-      setLineupCollapsed(window.localStorage.getItem(COACH_LINEUP_COLLAPSED_KEY) === "1");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
   const setLineupPanelCollapsed = useCallback((collapsed: boolean) => {
-    setLineupCollapsed(collapsed);
-    try {
-      window.localStorage.setItem(COACH_LINEUP_COLLAPSED_KEY, collapsed ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
+    writeLocalStorageItem(COACH_LINEUP_COLLAPSED_KEY, collapsed ? "1" : "0");
   }, []);
 
   useEffect(() => {
@@ -550,7 +531,7 @@ function CoachPitchPad({
 
   /** Opponent = other dugout: `home` lineup if we are `away`, and vice versa. */
   const loadOpponentLineup = useCallback(async () => {
-    if (!supabase || !gameId || isDemoId(gameId)) {
+    if (!supabase || !gameId) {
       setOpponentLineupByPlayerId({});
       setOurLineupByPlayerId({});
       setOurLineupPlayerIds(new Set());
@@ -674,11 +655,12 @@ function CoachPitchPad({
   }, [supabase, gameId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader: shows a loading flag, then results after the fetch.
     void loadOpponentLineup();
   }, [loadOpponentLineup]);
 
   useEffect(() => {
-    if (!supabase || !gameId || isDemoId(gameId)) return;
+    if (!supabase || !gameId) return;
     const channel = supabase
       .channel(`coach-opp-lineup-${gameId}`)
       .on(
@@ -700,7 +682,7 @@ function CoachPitchPad({
   }, [supabase, gameId, loadOpponentLineup]);
 
   const loadBatterVsPitcherIntel = useCallback(async () => {
-    if (!supabase || !gameId || isDemoId(gameId) || !batterId) {
+    if (!supabase || !gameId || !batterId) {
       setBatterIntelPas([]);
       setBatterIntelEvents([]);
       setBatterIntelLoading(false);
@@ -768,7 +750,7 @@ function CoachPitchPad({
 
   const loadPitcherGameIntel = useCallback(async () => {
     const intelPitcherId = panelPitcherId;
-    if (!supabase || !gameId || isDemoId(gameId) || !intelPitcherId) {
+    if (!supabase || !gameId || !intelPitcherId) {
       setPitcherGamePas([]);
       setPitcherGameEvents([]);
       setPitcherGameIntelLoading(false);
@@ -823,15 +805,17 @@ function CoachPitchPad({
   }, [supabase, gameId, panelPitcherId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader: shows a loading flag, then results after the fetch.
     void loadBatterVsPitcherIntel();
   }, [loadBatterVsPitcherIntel]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader: shows a loading flag, then results after the fetch.
     void loadPitcherGameIntel();
   }, [loadPitcherGameIntel]);
 
   useEffect(() => {
-    if (!supabase || !gameId || isDemoId(gameId)) return;
+    if (!supabase || !gameId) return;
     const channel = supabase
       .channel(`coach-batter-intel-pas-${gameId}`)
       .on(
@@ -855,7 +839,7 @@ function CoachPitchPad({
 
   /** Record pitch log writes — keep modal Results / Swings / 2-strike stats live while open. */
   useEffect(() => {
-    if (!supabase || !gameId || isDemoId(gameId)) return;
+    if (!supabase || !gameId) return;
     const channel = supabase
       .channel(`coach-pitch-events-intel-${gameId}`)
       .on(
@@ -873,10 +857,9 @@ function CoachPitchPad({
   }, [supabase, gameId, loadBatterVsPitcherIntel, loadPitcherGameIntel]);
 
   useEffect(() => {
-    if (!supabase || !batterId) {
-      setBatterProfile(null);
-      return;
-    }
+    if (!supabase || !batterId) return;
+    const forId = batterId;
+    const setBatterProfile = (profile: CoachBatterProfile | null) => setBatterProfileFor({ id: forId, profile });
     let cancelled = false;
     void supabase
       .from("players")
@@ -926,6 +909,7 @@ function CoachPitchPad({
   }, [supabase, groupId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader: shows a loading flag, then results after the fetch.
     void refresh();
   }, [refresh]);
 
@@ -967,6 +951,7 @@ function CoachPitchPad({
   }, [countBalls, countStrikes, refresh]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader: shows a loading flag, then results after the fetch.
     void refresh();
   }, [batterId, refresh]);
 
@@ -1238,10 +1223,12 @@ function CoachPitchPad({
     }, COACH_PITCH_TYPE_COOLDOWN_MS);
   }, [prefersReducedMotion]);
 
-  useEffect(() => {
-    if (pitchTypesLocked) return;
-    setError((e) => (e != null && e.startsWith("This AB already") ? null : e));
-  }, [pitchTypesLocked]);
+  // Unlocked again: clear the "This AB already…" notice (adjusted during render).
+  const [prevPitchTypesLocked, setPrevPitchTypesLocked] = useState(pitchTypesLocked);
+  if (pitchTypesLocked !== prevPitchTypesLocked) {
+    setPrevPitchTypesLocked(pitchTypesLocked);
+    if (!pitchTypesLocked) setError((e) => (e != null && e.startsWith("This AB already") ? null : e));
+  }
 
   const loadPitcherSnapshot = useCallback(async () => {
     const snapPitcherId = panelPitcherId;
@@ -1249,7 +1236,7 @@ function CoachPitchPad({
       setPitchSnap(null);
       return;
     }
-    if (!snapPitcherId || isDemoId(gameId)) {
+    if (!snapPitcherId) {
       setPitchSnap(null);
       return;
     }
@@ -1299,11 +1286,12 @@ function CoachPitchPad({
   }, [supabase, gameId, panelPitcherId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader: shows a loading flag, then results after the fetch.
     void loadPitcherSnapshot();
   }, [loadPitcherSnapshot]);
 
   useEffect(() => {
-    if (!supabase || !gameId || isDemoId(gameId)) return;
+    if (!supabase || !gameId) return;
     const channel = supabase
       .channel(`coach-pitcher-pas-${gameId}`)
       .on(
@@ -2234,11 +2222,7 @@ export default function CoachPitchTrackerClient({
   }, [games, featuredGame]);
 
   useEffect(() => {
-    if (!supabase) {
-      setGames([]);
-      setGamesLoading(false);
-      return;
-    }
+    if (!supabase) return; // No database: the picker shows no games (see `gamesLoading` below).
     let cancelled = false;
     void supabase
       .from("games")
@@ -2380,7 +2364,7 @@ export default function CoachPitchTrackerClient({
   return (
     <PitchPadGamePicker
       games={games}
-      gamesLoading={gamesLoading}
+      gamesLoading={supabase ? gamesLoading : false}
       featuredGame={featuredGame}
       otherGames={otherGames}
       resolveError={resolveError}

@@ -1,11 +1,10 @@
-import { isDemoId } from "../mockData";
 import type { GameLineupSlot, LineupSide, SavedLineup, SavedLineupWithSlots } from "@/lib/types";
 import { getSupabase } from "./client";
 import { fetchAllRowsByIds } from "./paginate";
 
 export async function getGameLineup(gameId: string): Promise<GameLineupSlot[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId)) return [];
+  if (!supabase) return [];
   const { data } = await supabase
     .from("game_lineups")
     .select("game_id, side, slot, player_id, position")
@@ -23,7 +22,7 @@ export async function insertGameLineup(
   slots: { player_id: string; position?: string | null }[]
 ): Promise<void> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId) || slots.length === 0) return;
+  if (!supabase || slots.length === 0) return;
   const rows = slots.map((s, i) => ({
     game_id: gameId,
     side,
@@ -112,7 +111,7 @@ export async function deleteSavedLineup(id: string): Promise<void> {
 export async function getGameLineupsForGames(gameIds: string[]): Promise<GameLineupSlot[]> {
   const supabase = await getSupabase();
   if (!supabase || gameIds.length === 0) return [];
-  const clean = gameIds.filter((id) => !isDemoId(id));
+  const clean = gameIds;
   if (clean.length === 0) return [];
   const rows = await fetchAllRowsByIds<GameLineupSlot>(
     clean,

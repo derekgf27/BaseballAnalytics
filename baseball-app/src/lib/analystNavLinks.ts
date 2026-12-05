@@ -14,7 +14,6 @@ export const ANALYST_NAV_LINKS: readonly AnalystNavLink[] = [
   { href: "/analyst/stats", label: "Stats", icon: "\u{1F4C8}" },
   { href: "/analyst/compare-players", label: "Compare players", icon: "\u{2696}\u{FE0F}" },
   { href: "/analyst/charts", label: "Charts", icon: "\u{1F4C9}" },
-  { href: "/analyst/insights", label: "Insights", icon: "\u{1F4A1}" },
   { href: "/analyst/assistant", label: "Assistant", icon: "\u{1F4AC}" },
 ] as const;
 

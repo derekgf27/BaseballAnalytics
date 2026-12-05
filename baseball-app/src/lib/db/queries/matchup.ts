@@ -1,5 +1,4 @@
 import { gamesReferencedByPas } from "@/lib/opponentUtils";
-import { isDemoId } from "../mockData";
 import type { ClubBattingMatchupPayload, ClubPitchingMatchupPayload } from "@/lib/types";
 import { fetchAllRowsByIds } from "./paginate";
 import { getPlateAppearancesByBatters, getPlateAppearancesByPitchers } from "./plateAppearances";
@@ -19,7 +18,7 @@ export async function getClubBattingMatchupPayload(playerIds: string[]): Promise
   };
   if (!supabase || playerIds.length === 0) return empty;
 
-  const cleanIds = playerIds.filter((id) => !isDemoId(id));
+  const cleanIds = playerIds;
   if (cleanIds.length === 0) return empty;
 
   const [pas, brTotals, lineupRows] = await Promise.all([
@@ -72,7 +71,7 @@ export async function getClubPitchingMatchupPayload(pitcherIds: string[]): Promi
   };
   if (!supabase || pitcherIds.length === 0) return empty;
 
-  const clean = pitcherIds.filter((id) => !isDemoId(id));
+  const clean = pitcherIds;
   if (clean.length === 0) return empty;
 
   const starterQuery = (column: "starting_pitcher_home_id" | "starting_pitcher_away_id") =>
@@ -87,11 +86,11 @@ export async function getClubPitchingMatchupPayload(pitcherIds: string[]): Promi
     starterQuery("starting_pitcher_away_id"),
   ]);
 
-  const pas = pasRaw.filter((p) => p.pitcher_id && !isDemoId(p.pitcher_id));
+  const pas = pasRaw.filter((p) => p.pitcher_id);
   const gameIds = [...new Set(pas.map((p) => p.game_id).filter(Boolean))] as string[];
   const batterIds = new Set<string>();
   for (const pa of pas) {
-    if (pa.batter_id && !isDemoId(pa.batter_id)) batterIds.add(pa.batter_id);
+    if (pa.batter_id) batterIds.add(pa.batter_id);
   }
   const paIds = pas.map((p) => p.id).filter(Boolean) as string[];
   const [games, batterRows, pitchEvents] = await Promise.all([

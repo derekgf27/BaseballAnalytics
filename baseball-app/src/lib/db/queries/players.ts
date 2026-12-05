@@ -2,7 +2,6 @@ import { battingStatsFromPAs } from "@/lib/compute/battingStats";
 import { kPctToKRate, type PlayerStatsForWatch } from "@/lib/playersToWatch";
 import { getPlayerPrimaryPosition } from "@/lib/playerRoster";
 import { isClubRosterPlayer, isPitcherPlayer, opponentNameKey } from "@/lib/opponentUtils";
-import { isDemoId } from "../mockData";
 import type { Game, PlateAppearance, Player, PlayerDeletionPreview } from "@/lib/types";
 import { PLAYER_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
@@ -64,7 +63,7 @@ export async function updatePlayer(
   updates: Partial<Omit<Player, "id" | "created_at">>
 ): Promise<Player | null> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(id)) return null;
+  if (!supabase) return null;
   const { data, error } = await supabase.from("players").update(updates).eq("id", id).select(PLAYER_COLUMNS).single();
   if (error) throw new Error(error.message);
   return data as Player | null;
@@ -72,7 +71,7 @@ export async function updatePlayer(
 
 export async function getPlayerDeletionPreview(playerId: string): Promise<PlayerDeletionPreview | null> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(playerId)) return null;
+  if (!supabase) return null;
   const [pa, gl, sl] = await Promise.all([
     supabase.from("plate_appearances").select("id", { count: "exact", head: true }).eq("batter_id", playerId),
     supabase.from("game_lineups").select("id", { count: "exact", head: true }).eq("player_id", playerId),
@@ -94,7 +93,7 @@ export async function getPlayerDeletionPreview(playerId: string): Promise<Player
 
 export async function deletePlayer(playerId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(playerId)) return { ok: false, error: "Cannot delete this player." };
+  if (!supabase) return { ok: false, error: "Cannot delete this player." };
 
   const preview = await getPlayerDeletionPreview(playerId);
   if (!preview) return { ok: false, error: "Could not verify player data." };
@@ -130,7 +129,6 @@ export async function getPlayersToWatchInput(): Promise<PlayerStatsForWatch[]> {
   const supabase = await getSupabase();
   const players = await getPlayers();
   const list = players
-    .filter((p) => !isDemoId(p.id))
     .filter((p) => isClubRosterPlayer(p))
     .filter((p) => !isPitcherPlayer(p));
   if (list.length === 0 || !supabase) return [];
@@ -139,7 +137,6 @@ export async function getPlayersToWatchInput(): Promise<PlayerStatsForWatch[]> {
   const allPAs = await getPlateAppearancesByBatters(ids);
   const byBatter = new Map<string, PlateAppearance[]>();
   for (const pa of allPAs) {
-    if (isDemoId(pa.batter_id)) continue;
     const arr = byBatter.get(pa.batter_id) ?? [];
     arr.push(pa);
     byBatter.set(pa.batter_id, arr);

@@ -4,7 +4,6 @@
  */
 
 import { groupPitchEventsByPaId, mergeContactProfileIntoBattingStats } from "@/lib/compute/contactProfileFromPas";
-import { isDemoId } from "@/lib/db/mockData";
 import type {
   BattingFinalCountBucketKey,
   BattingRunnerSituationSplit,
@@ -210,11 +209,9 @@ export function computeBattingStatsWithSplitsFromPas(
   const eByPlayer = fieldingErrorsByPlayerFromPas(pas);
   const byBatter = new Map<string, PlateAppearance[]>();
   for (const pa of pas) {
-    if (!isDemoId(pa.batter_id)) {
-      const list = byBatter.get(pa.batter_id) ?? [];
-      list.push(pa);
-      byBatter.set(pa.batter_id, list);
-    }
+    const list = byBatter.get(pa.batter_id) ?? [];
+    list.push(pa);
+    byBatter.set(pa.batter_id, list);
   }
 
   function countRuns(pasList: PlateAppearance[], playerId: string): number {
@@ -228,7 +225,6 @@ export function computeBattingStatsWithSplitsFromPas(
   const runsVsL: Record<string, number> = {};
   const runsVsR: Record<string, number> = {};
   for (const playerId of playerIds) {
-    if (isDemoId(playerId)) continue;
     const list = byBatter.get(playerId) ?? [];
     runsByPlayer[playerId] = countRuns(list, playerId);
     runsVsL[playerId] = countRuns(
@@ -243,7 +239,6 @@ export function computeBattingStatsWithSplitsFromPas(
 
   const result: Record<string, BattingStatsWithSplits> = {};
   for (const playerId of playerIds) {
-    if (isDemoId(playerId)) continue;
     const list = byBatter.get(playerId) ?? [];
     const pasVsL = list.filter((pa) => pa.pitcher_hand === "L");
     const pasVsR = list.filter((pa) => pa.pitcher_hand === "R");

@@ -514,6 +514,7 @@ export default function LineupConstructionClient({
       ) : null}
 
       <DndContext
+        id="lineup-builder-dnd"
         sensors={sensors}
         autoScroll={false}
         onDragStart={handleDragStart}

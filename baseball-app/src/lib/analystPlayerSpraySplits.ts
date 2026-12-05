@@ -1,7 +1,6 @@
 import { battingStatsFromPAs } from "@/lib/compute/battingStats";
 import { isPitcherPlayer } from "@/lib/opponentUtils";
 import { isSprayChartBipResult, isValidSprayHitDirection } from "@/lib/sprayChartFilters";
-import { isDemoId } from "@/lib/db/mockData";
 import type { HitDirection, PlateAppearance, Player } from "@/lib/types";
 
 export type AnalystPlayerSpraySplits =
@@ -60,7 +59,6 @@ function spraySplitLineBatting(
   pitcherHand: "L" | "R"
 ): { pa: number; h: number; ab: number } {
   const filtered = allPas
-    .filter((pa) => !isDemoId(pa.game_id))
     .filter((pa) => pa.pitcher_hand === pitcherHand);
   const s = battingStatsFromPAs(filtered);
   if (!s) return { pa: 0, h: 0, ab: 0 };
@@ -78,7 +76,6 @@ function spraySplitLinePitching(
     return effectiveBatterHand(b, pitcherHandFacingBatter(pa, profilePitcher));
   }
   const filtered = allPas
-    .filter((pa) => !isDemoId(pa.game_id))
     .filter((pa) => effectiveOpponentBatterHand(pa) === batterSide);
   const s = battingStatsFromPAs(filtered);
   if (!s) return { pa: 0, h: 0, ab: 0 };
@@ -98,13 +95,11 @@ export function buildAnalystPlayerSpraySplits(
   const pasForSpray = isPitcherPlayer(player) ? pasAsPitcher : pasAsBatter;
 
   const vsLPAsBatting = pasForSpray
-    .filter((pa) => !isDemoId(pa.game_id))
     .filter((pa) => pa.pitcher_hand === "L")
     .map(bipSprayRow)
     .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
 
   const vsRPAsBatting = pasForSpray
-    .filter((pa) => !isDemoId(pa.game_id))
     .filter((pa) => pa.pitcher_hand === "R")
     .map(bipSprayRow)
     .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
@@ -115,13 +110,11 @@ export function buildAnalystPlayerSpraySplits(
   }
 
   const vsLHBHitsPitching = pasForSpray
-    .filter((pa) => !isDemoId(pa.game_id))
     .filter((pa) => effectiveOpponentBatterHand(pa, player) === "L")
     .map(bipSprayRow)
     .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
 
   const vsRHBHitsPitching = pasForSpray
-    .filter((pa) => !isDemoId(pa.game_id))
     .filter((pa) => effectiveOpponentBatterHand(pa, player) === "R")
     .map(bipSprayRow)
     .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);

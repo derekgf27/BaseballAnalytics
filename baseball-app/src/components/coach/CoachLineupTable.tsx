@@ -26,7 +26,7 @@ export function CoachLineupTable({ lineup }: CoachLineupTableProps) {
         <div className="py-4 text-center lg:py-6">
           <p className="font-medium text-[var(--neo-text)]">No lineup set</p>
           <p className="mt-2 text-sm text-[var(--neo-text-muted)]">
-            Create a game and set a lineup in Analyst → Games, or save a template in Analyst → Lineup.
+            Set today’s lineup in Lineup (Coach or Analyst).
           </p>
         </div>
       </div>

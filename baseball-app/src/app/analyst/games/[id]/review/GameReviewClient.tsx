@@ -8,7 +8,6 @@ import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import { BoxScore } from "@/components/analyst/BoxScore";
 import { computeGameBatting } from "@/components/analyst/GameBattingTable";
 import type { PitcherOfficialTotals } from "@/lib/db/queries";
-import { isDemoId } from "@/lib/db/mockData";
 import { formatDateMMDDYYYY } from "@/lib/format";
 import { analystGameLogHref, analystRecordHref } from "@/lib/analystRoutes";
 import { isGameFinalized } from "@/lib/gameRecord";
@@ -91,10 +90,12 @@ export function GameReviewClient({
   const [detailedExportError, setDetailedExportError] = useState<string | null>(null);
   const detailedReportRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const parsed = parseTeamViewParam(searchParams.get("team"));
-    if (parsed && parsed !== teamView) setTeamView(parsed);
-  }, [searchParams, teamView]);
+  // Follow ?team= when it changes (adjusted during render).
+  const [prevTeamViewFromUrl, setPrevTeamViewFromUrl] = useState(teamViewFromUrl);
+  if (teamViewFromUrl !== prevTeamViewFromUrl) {
+    setPrevTeamViewFromUrl(teamViewFromUrl);
+    if (teamViewFromUrl) setTeamView(teamViewFromUrl);
+  }
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -258,7 +259,7 @@ export function GameReviewClient({
     baserunningByPlayerId,
   ]);
 
-  const showDelete = canEdit && !isDemoId(game.id);
+  const showDelete = canEdit;
   const logHref = analystGameLogHref(game.id);
   const recordHref = analystRecordHref(game.id);
   const finalized = isGameFinalized(game);
@@ -313,7 +314,7 @@ export function GameReviewClient({
           </h1>
           <nav className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm" aria-label="Game steps">
             <Link href={logHref} className={crumbClass}>
-              Log
+              Edit PAs
             </Link>
             {!finalized ? (
               <>
@@ -471,7 +472,7 @@ export function GameReviewClient({
           <p className="font-medium text-[var(--text)]">No plate appearances yet</p>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
             {finalized
-              ? "This game is finalized with no PAs logged. Open Log if you need to add corrections elsewhere."
+              ? "This game is finalized with no PAs logged. Open Edit PAs if you need to add corrections elsewhere."
               : "Nothing to show in the box score until PAs are saved on Record."}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -487,7 +488,7 @@ export function GameReviewClient({
                 href={logHref}
                 className="font-display rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
               >
-                Log
+                Edit PAs
               </Link>
             )}
             <Link

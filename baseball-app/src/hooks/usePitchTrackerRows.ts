@@ -10,7 +10,10 @@ const REALTIME_BAD_DELAY_MS = 2_000;
 /** Subscribes to `pitches` for the current tracker session (coach iPad types). */
 export function usePitchTrackerRows(trackerGroupId: string | null) {
   const [rows, setRows] = useState<PitchTrackerPitch[]>([]);
-  const [loading, setLoading] = useState(false);
+  /** Loading from an explicit (non-background) refresh. */
+  const [manualLoading, setLoading] = useState(false);
+  /** Tracker group whose first load has finished (success or error). */
+  const [loadedGroupId, setLoadedGroupId] = useState<string | null>(null);
   const [realtimeOk, setRealtimeOk] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const supabase = getSupabaseBrowserClient();
@@ -25,46 +28,54 @@ export function usePitchTrackerRows(trackerGroupId: string | null) {
     }
   }, []);
 
-  const refresh = useCallback(
-    async (options?: { background?: boolean }) => {
-      if (!supabase || !trackerGroupId) {
-        fetchSeqRef.current += 1;
-        clearFetchErrorTimer();
-        setRows([]);
-        setFetchError(null);
-        return;
-      }
-      const seq = ++fetchSeqRef.current;
-      if (!options?.background) setLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from("pitches")
-          .select("*")
-          .eq("tracker_group_id", trackerGroupId)
-          .order("pitch_number", { ascending: true });
-        if (seq !== fetchSeqRef.current) return;
-        if (error) throw new Error(error.message);
-        setRows((data ?? []) as PitchTrackerPitch[]);
-        clearFetchErrorTimer();
-        setFetchError(null);
-      } catch (e) {
-        if (seq !== fetchSeqRef.current) return;
-        const message = e instanceof Error ? e.message : "Could not load iPad pitches.";
-        clearFetchErrorTimer();
+  /** Fetch the group's pitches; returns a function that applies the result (stale results are dropped). */
+  const loadRows = useCallback(async (): Promise<() => void> => {
+    if (!supabase || !trackerGroupId) return () => {};
+    const seq = ++fetchSeqRef.current;
+    const groupId = trackerGroupId;
+    const { data, error } = await supabase
+      .from("pitches")
+      .select("*")
+      .eq("tracker_group_id", groupId)
+      .order("pitch_number", { ascending: true })
+      .then(
+        (r) => r,
+        (e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } })
+      );
+    return () => {
+      if (seq !== fetchSeqRef.current) return;
+      setLoadedGroupId(groupId);
+      clearFetchErrorTimer();
+      if (error) {
+        const message = error.message || "Could not load iPad pitches.";
         fetchErrorTimerRef.current = window.setTimeout(() => {
           if (seq !== fetchSeqRef.current) return;
           setFetchError(message);
         }, FETCH_ERROR_DELAY_MS);
+        return;
+      }
+      setRows((data ?? []) as PitchTrackerPitch[]);
+      setFetchError(null);
+    };
+  }, [supabase, trackerGroupId, clearFetchErrorTimer]);
+
+  /** Re-fetch now. `background` skips the loading flag (realtime / polling refreshes). */
+  const refresh = useCallback(
+    async (options?: { background?: boolean }) => {
+      if (!options?.background) setLoading(true);
+      try {
+        (await loadRows())();
       } finally {
-        if (seq === fetchSeqRef.current && !options?.background) setLoading(false);
+        if (!options?.background) setLoading(false);
       }
     },
-    [supabase, trackerGroupId, clearFetchErrorTimer]
+    [loadRows]
   );
 
+  // Initial load per tracker group; `loading` below covers it until the first response.
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    void loadRows().then((apply) => apply());
+  }, [loadRows]);
 
   useEffect(() => {
     return () => {
@@ -126,7 +137,12 @@ export function usePitchTrackerRows(trackerGroupId: string | null) {
     return () => window.clearInterval(id);
   }, [trackerGroupId, realtimeOk, refresh]);
 
-  const sorted = useMemo(() => [...rows].sort((a, b) => a.pitch_number - b.pitch_number), [rows]);
+  const hasGroup = Boolean(supabase && trackerGroupId);
+  const sorted = useMemo(
+    () => (hasGroup ? [...rows].sort((a, b) => a.pitch_number - b.pitch_number) : []),
+    [rows, hasGroup]
+  );
+  const loading = manualLoading || (hasGroup && loadedGroupId !== trackerGroupId);
 
-  return { rows: sorted, loading, refresh, realtimeOk, fetchError };
+  return { rows: sorted, loading, refresh, realtimeOk, fetchError: hasGroup ? fetchError : null };
 }

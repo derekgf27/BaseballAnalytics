@@ -1,5 +1,4 @@
 import { getSupabase } from "./client";
-import { isDemoId } from "../mockData";
 import { BASERUNNING_EVENT_COLUMNS } from "./columns";
 import { fetchAllRowsByIds } from "./paginate";
 import type { BaserunningEvent, BaserunningEventInsert } from "@/lib/types";
@@ -10,14 +9,14 @@ export async function getBaserunningTotalsForPlayerIds(
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
   const data = await fetchAllRowsByIds<{ runner_id: string; event_type: string }>(
-    playerIds.filter((id) => !isDemoId(id)),
+    playerIds,
     (chunk) =>
       supabase.from("baserunning_events").select("runner_id, event_type").in("runner_id", chunk).order("id"),
     { label: "getBaserunningTotalsForPlayerIds" }
   );
   const map: Record<string, { sb: number; cs: number }> = {};
   for (const id of playerIds) {
-    if (!isDemoId(id)) map[id] = { sb: 0, cs: 0 };
+    map[id] = { sb: 0, cs: 0 };
   }
   for (const r of data) {
     const m = map[r.runner_id];
@@ -34,7 +33,7 @@ export async function getBaserunningTotalsForGame(
   gameId: string
 ): Promise<Record<string, { sb: number; cs: number }>> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId)) return {};
+  if (!supabase) return {};
   const { data } = await supabase
     .from("baserunning_events")
     .select("runner_id, event_type")
@@ -51,7 +50,7 @@ export async function getBaserunningTotalsForGame(
 
 export async function getBaserunningEventsForGame(gameId: string): Promise<BaserunningEvent[]> {
   const supabase = await getSupabase();
-  if (!supabase || isDemoId(gameId)) return [];
+  if (!supabase) return [];
   const { data } = await supabase
     .from("baserunning_events")
     .select(BASERUNNING_EVENT_COLUMNS)
@@ -112,7 +111,7 @@ export async function deleteAllBaserunningEvents(): Promise<number> {
 export async function getBaserunningEventsForGames(gameIds: string[]): Promise<BaserunningEvent[]> {
   const supabase = await getSupabase();
   if (!supabase || gameIds.length === 0) return [];
-  const clean = gameIds.filter((id) => !isDemoId(id));
+  const clean = gameIds;
   if (clean.length === 0) return [];
   const rows = await fetchAllRowsByIds<BaserunningEvent>(
     clean,
