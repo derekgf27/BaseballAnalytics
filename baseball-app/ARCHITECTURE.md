@@ -1,90 +1,92 @@
-# Baseball Analytics MVP — Architecture
+# Baseball Analytics — Architecture
 
-## High-Level Architecture
+## Overview
+
+A Next.js App Router application backed by Supabase (Postgres, Auth, Realtime). There are two portals: **Analyst**, for full data entry and analysis, and **Coach**, for the dugout and tablet views. There is also an **Admin** area for user management. All stats are derived from stored events. The database never stores aggregates.
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                         Next.js App                              │
-├─────────────────────────────────────────────────────────────────┤
-│  Analyst Mode                    │  Coach Mode                   │
-│  /analyst/*                      │  /coach/*                     │
-│  - Game logging UI               │  - Lineup (roles only)        │
-│  - Player profiles + overrides   │  - Green-light matrix         │
-│  - Charts (contact, chase, etc.) │  - Stats & green-light        │
-│  - Games / Players (add, edit)   │  - Alerts / substitutions    │
-├──────────────────────────────────┼───────────────────────────────┤
-│  Presentation Layer (React)      │  Same components, no raw data │
-├──────────────────────────────────┴───────────────────────────────┤
-│  Computation Layer (lib/compute/)                                 │
-│  - ratingsFromEvents()  - lineupRoles()  - greenLightMatrix()     │
-│  - situationPrompt()   - defensiveAlerts()                       │
-│  (Pure functions; no UI, no DB writes)                           │
-├─────────────────────────────────────────────────────────────────┤
-│  Data Layer (lib/db/)                                             │
-│  - Supabase client  - Fetch events, players, games, ratings      │
-│  - Write: PAs, defensive events, rating overrides                │
-├─────────────────────────────────────────────────────────────────┤
-│  Supabase (Backend)                                               │
-│  - Tables: games, players, plate_appearances, defensive_events,  │
-│            player_ratings                                         │
-│  - RLS: coach role can only call server-side endpoints that      │
-│          return computed views (no raw table access)             │
-└─────────────────────────────────────────────────────────────────┘
+Browser ──► middleware.ts (auth + role routing when AUTH_REQUIRED=true)
+        ──► app/ (server components fetch data → client components render)
+                 │
+                 ├── lib/db/queries/   Supabase reads/writes (paged, chunked)
+                 ├── lib/compute/      pure stat math (no React, no Supabase)
+                 ├── lib/insights/     rule-based insight engine (dashboard, alerts)
+                 ├── lib/reports/      PDF builders (pre-game, post-game, player, charts)
+                 └── lib/assistant/    reports assistant (rules first, optional OpenAI)
+Supabase: tables + RLS (role-based) + save_plate_appearance() RPC + realtime (games, game_lineups, pitches, plate_appearances, pitch_events)
 ```
 
 ## Principles
 
-1. **Event-first:** All persisted data is either an event (PA, defensive decision) or reference (games, players). Aggregates and stats are derived.
-2. **Computation separate from presentation:** `lib/compute/` has no React, no Supabase; it receives plain objects and returns recommendations/ratings.
-3. **Coach sees only outputs:** Coach Mode API/pages return lineup roles, green-light labels, aggregated stats views, alerts — never raw events or decimals.
-4. **Analyst can override:** Stored `player_ratings` override computed ratings when present.
+1. **Event-first.** Persisted data is either an event or reference data:
+   - events: plate appearances, pitch events, tracker pitches, baserunning events, defensive events
+   - reference data: games, players, lineups, ratings
+   Every stat is computed in `lib/compute/`.
+2. **Compute is pure.** `lib/compute/` takes plain objects and returns numbers or rows. It is the place for unit tests.
+3. **Server-rendered by default.** Pages are server components that load data and pass it to a `*Client.tsx` component. The `*ClientGate.tsx` files are thin client re-exports. A few heavy interactive screens are still client-only:
+   - Lineup builder
+   - Compare players
+   - Coach pitch tracker
+4. **One team time zone.** "Today" comes from `lib/teamDate.ts` (`NEXT_PUBLIC_TEAM_TIMEZONE`, default `America/New_York`), so server and browser render the same dates.
+5. **Analyst can override.** A stored `player_ratings` row overrides the computed rating.
 
-## Folder Structure
+## Folder structure
 
 ```
 src/
+├── middleware.ts            auth session refresh, role-based route guard
 ├── app/
-│   ├── layout.tsx
-│   ├── page.tsx              → mode picker or redirect
-│   ├── analyst/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx          → dashboard
-│   │   ├── games/
-│   │   │   ├── page.tsx
-│   │   │   └── [id]/log/page.tsx
-│   │   ├── players/
-│   │   │   ├── page.tsx
-│   │   │   └── [id]/page.tsx
-│   │   ├── charts/page.tsx
-│   │   (games, players, charts)
-│   ├── coach/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx          → hub
-│   │   ├── lineup/page.tsx
-│   │   ├── stats/page.tsx
-│   │   ├── pitch-tracker/page.tsx
-│   │   └── players/…
-│   └── api/                  → optional: computed endpoints for coach
-├── components/
-│   ├── analyst/              → game log form, player ratings editor, charts
-│   ├── coach/                → lineup cards, green-light / stats views
-│   └── shared/               → base state selector, player picker
-├── lib/
-│   ├── db/                   → Supabase client, queries
-│   ├── compute/              → ratings, lineup roles, green light, alerts
-│   └── types.ts              → shared types
-└── types.ts (or under lib)
+│   ├── page.tsx             portal picker
+│   ├── analyst/             dashboard, record, games (+ log/review), roster, stats, charts,
+│   │                        lineup, opponents, compare-players, reports, assistant, insights
+│   ├── coach/               today, matchup, players, stats, lineup, pitch-tracker, charts
+│   ├── admin/users/         user + role management (service-role key, server only)
+│   ├── reports/             reports hub
+│   ├── api/assistant/       POST reports assistant (auth-checked, size-limited)
+│   ├── api/supabase-status/ connectivity check
+│   └── login, auth, forbidden
+├── components/              analyst/, coach/, record/, shared/, ui/, theme/, auth/, demo/
+├── hooks/                   useIsClient, useLocalStorageItem, pitch-tracker presence/rows, record form
+└── lib/
+    ├── db/queries/          one module per table/feature; paginate.ts = fetchAllRows / fetchAllRowsByIds
+    ├── db/queries/stats/    batting.ts, pitching.ts (season/split aggregation inputs)
+    ├── compute/             batting, pitching, box score, splits, pitch-type profiles, ratings, trends
+    ├── auth/                flags, roles, profile lookup, requireRole (server action guards)
+    ├── supabase/            browser / server / admin clients
+    ├── insights/, reports/, assistant/, record/, pitchTracker/
+    └── teamDate.ts, leagueConfig.ts, types.ts
 ```
 
-## Data Flow
+## Data access rules
 
-- **Analyst logs event:** UI → API or client mutation → Supabase insert into `plate_appearances` or `defensive_events`.
-- **Analyst views chart:** Fetch events from Supabase → pass to `lib/compute` for aggregates → render chart (analyst only).
-- **Analyst overrides rating:** UI → Supabase upsert `player_ratings` (with `overridden_at`).
-- **Coach opens Lineup:** Fetch lineup + players → `lineupRoles(players, ratings)` → render role labels only.
-## Tech Stack
+- **Never trust a single Supabase select to return everything.** PostgREST caps responses at 1000 rows and does not warn. Unbounded reads go through `fetchAllRows`, which pages with `.range()` and needs a stable `.order(..., "id")`. Reads with long id lists go through `fetchAllRowsByIds`, which splits the `.in()` filter into chunks.
+- **Plate appearance + pitch log is saved atomically** with the `save_plate_appearance(p_pa, p_pitches)` SQL function (`SECURITY INVOKER`, so RLS still applies). If that function has not been deployed yet, the app falls back to two inserts and deletes the PA when the pitch insert fails.
+- **Server actions** call `requireAnalystAccess()`, `requireWritableAnalystAccess()`, or `requireAppAccess()` from `lib/auth/requireRole.ts`. When `NEXT_PUBLIC_DEMO_MODE=true`, the `Writable*` variants block writes.
+- **Realtime:** the coach pitch pad and the Record page sync through Supabase realtime on `games`, `game_lineups`, `pitches`, `plate_appearances` and `pitch_events`.
 
-- **Next.js** (App Router) + **React** + **TypeScript**
-- **Tailwind** for styling
-- **Supabase** for auth (optional for MVP), database, and RLS
-- No ML; rule-based logic in `lib/compute`
+## Database
+
+- Fresh install: `supabase/schema.sql`. It contains every table with open policies (dev and demo) and the `save_plate_appearance` function.
+- Production with sign-in: also run the profiles migrations and `supabase/migrations/20260611_rls_role_based_security.sql`.
+- Existing databases: apply pending files in `supabase/migrations/` in filename order.
+
+## Configuration
+
+See `.env.local.example`. The main settings:
+
+| Variable | Controls |
+|---|---|
+| `AUTH_REQUIRED` | Sign-in and role routing |
+| `NEXT_PUBLIC_REGULATION_INNINGS` | ERA/rate math and linescore width. Default 9. |
+| `NEXT_PUBLIC_TEAM_TIMEZONE` | Team-local "today" |
+| `NEXT_PUBLIC_DEMO_MODE` | Read-only portfolio mode |
+| `OPENAI_API_KEY` | Optional LLM answers for the assistant |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin user management. Server only. |
+
+## Development checks
+
+```
+npx tsc --noEmit
+npx eslint src
+npm test          # Vitest unit tests for lib/compute and helpers
+```

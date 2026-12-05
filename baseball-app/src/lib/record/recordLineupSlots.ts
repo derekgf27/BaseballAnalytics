@@ -41,7 +41,7 @@ export function applyPlayerToLineupSlot(
   }
 
   const nextPos = { ...positionByPlayerId };
-  for (const [pid, pos] of Object.entries(nextPos)) {
+  for (const pid of Object.keys(nextPos)) {
     if (!nextOrder.includes(pid)) delete nextPos[pid];
   }
   const pos = gamePosition?.trim();

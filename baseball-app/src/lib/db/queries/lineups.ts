@@ -1,6 +1,7 @@
 import { isDemoId } from "../mockData";
 import type { GameLineupSlot, LineupSide, SavedLineup, SavedLineupWithSlots } from "@/lib/types";
 import { getSupabase } from "./client";
+import { fetchAllRowsByIds } from "./paginate";
 
 export async function getGameLineup(gameId: string): Promise<GameLineupSlot[]> {
   const supabase = await getSupabase();
@@ -113,11 +114,12 @@ export async function getGameLineupsForGames(gameIds: string[]): Promise<GameLin
   if (!supabase || gameIds.length === 0) return [];
   const clean = gameIds.filter((id) => !isDemoId(id));
   if (clean.length === 0) return [];
-  const { data } = await supabase
-    .from("game_lineups")
-    .select("game_id, side, slot, player_id, position")
-    .in("game_id", clean);
-  const rows = (data ?? []) as GameLineupSlot[];
+  const rows = await fetchAllRowsByIds<GameLineupSlot>(
+    clean,
+    (chunk) =>
+      supabase.from("game_lineups").select("game_id, side, slot, player_id, position").in("game_id", chunk).order("id"),
+    { label: "getGameLineupsForGames" }
+  );
   return rows.sort((a, b) => {
     if (a.game_id !== b.game_id) return a.game_id.localeCompare(b.game_id);
     if (a.side !== b.side) return a.side.localeCompare(b.side);

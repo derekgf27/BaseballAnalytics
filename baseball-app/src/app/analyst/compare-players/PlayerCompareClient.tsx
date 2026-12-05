@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -684,8 +684,11 @@ export function PlayerCompareClient({
     [searchParams]
   );
   const [rosterRole, setRosterRole] = useState<CompareRosterRole>("batters");
+  // Latest role for drag handlers; synced after commit (refs must not be written during render).
   const rosterRoleRef = useRef(rosterRole);
-  rosterRoleRef.current = rosterRole;
+  useEffect(() => {
+    rosterRoleRef.current = rosterRole;
+  }, [rosterRole]);
   const [activeDragPlayer, setActiveDragPlayer] = useState<Player | null>(null);
 
   const sensors = useTouchOptimizedDndSensors();

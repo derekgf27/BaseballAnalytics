@@ -1,4 +1,4 @@
-import { isDemoId } from "@/lib/db/mockData";
+
 import { isEntityReadOnly } from "@/lib/demoMode";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 

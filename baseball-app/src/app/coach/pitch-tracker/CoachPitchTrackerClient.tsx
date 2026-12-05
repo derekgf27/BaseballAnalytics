@@ -430,16 +430,11 @@ function CoachPitchPad({
   const [pitchSnap, setPitchSnap] = useState<CoachPitcherSnapshotUi | null>(null);
   const [pitchSnapLoading, setPitchSnapLoading] = useState(false);
   const [batterProfile, setBatterProfile] = useState<CoachBatterProfile | null>(null);
-  const [batterProfileLoading, setBatterProfileLoading] = useState(false);
   const [opponentLineupByPlayerId, setOpponentLineupByPlayerId] = useState<
     Record<string, CoachLineupBatterEntry>
   >({});
   const [ourLineupByPlayerId, setOurLineupByPlayerId] = useState<
     Record<string, CoachLineupBatterEntry>
-  >({});
-  /** `game_lineups.slot` (1–9) for both teams — batting order for anyone in the game lineup. */
-  const [lineupBattingOrderByPlayerId, setLineupBattingOrderByPlayerId] = useState<
-    Record<string, number>
   >({});
   const [opponentLineupLoading, setOpponentLineupLoading] = useState(false);
   const [lineupCollapsed, setLineupCollapsed] = useState(false);
@@ -558,7 +553,6 @@ function CoachPitchPad({
     if (!supabase || !gameId || isDemoId(gameId)) {
       setOpponentLineupByPlayerId({});
       setOurLineupByPlayerId({});
-      setLineupBattingOrderByPlayerId({});
       setOurLineupPlayerIds(new Set());
       setOurPitcherStarterId(null);
       setOpponentStarterId(null);
@@ -619,20 +613,6 @@ function CoachPitchPad({
         .from("game_lineups")
         .select("slot, player_id, side")
         .eq("game_id", gameId);
-      const orderByPlayer: Record<string, number> = {};
-      if (!allErr && allLineupRows?.length) {
-        for (const r of allLineupRows as {
-          slot: number | string;
-          player_id: string;
-          side?: string;
-        }[]) {
-          const slotNum = Number(r.slot);
-          if (Number.isFinite(slotNum) && r.player_id) {
-            orderByPlayer[r.player_id] = Math.trunc(slotNum);
-          }
-        }
-      }
-      setLineupBattingOrderByPlayerId(orderByPlayer);
 
       const { data: gameRow, error: gErr } = await supabase
         .from("games")
@@ -895,11 +875,9 @@ function CoachPitchPad({
   useEffect(() => {
     if (!supabase || !batterId) {
       setBatterProfile(null);
-      setBatterProfileLoading(false);
       return;
     }
     let cancelled = false;
-    setBatterProfileLoading(true);
     void supabase
       .from("players")
       .select("name, jersey, bats")
@@ -907,7 +885,6 @@ function CoachPitchPad({
       .maybeSingle()
       .then(({ data, error }) => {
         if (cancelled) return;
-        setBatterProfileLoading(false);
         if (error || !data) {
           setBatterProfile(null);
           return;
@@ -1168,14 +1145,7 @@ function CoachPitchPad({
       statPitchType,
       gamePitchMixDistributionEventsMerged
     );
-  }, [
-    statPitchType,
-    panelPitcherId,
-    gamePitchMixPasMerged,
-    gamePitchMixEventsMerged,
-    gamePitchMixDistributionEventsMerged,
-    sequenceRowsThisBatter,
-  ]);
+  }, [statPitchType, panelPitcherId, gamePitchMixPasMerged, gamePitchMixEventsMerged, gamePitchMixDistributionEventsMerged]);
 
   const openPitchTypeStats = useCallback((t: PitchTrackerPitchType) => {
     setStatPitchType(t);

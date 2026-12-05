@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ourTeamOutcomeFromFinalScore } from "@/lib/gameRecord";
 import type { Game } from "@/lib/types";
+import { teamTodayIsoDate, teamTodayYearMonth } from "@/lib/teamDate";
 import {
   analystGameLogHref,
   analystGameReviewHref,
@@ -71,9 +72,9 @@ interface ScheduleCalendarProps {
 }
 
 export function ScheduleCalendar({ games }: ScheduleCalendarProps) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth());
+  // Team time zone, so the server-rendered month and "today" ring match the browser.
+  const [year, setYear] = useState(() => teamTodayYearMonth().year);
+  const [month, setMonth] = useState(() => teamTodayYearMonth().month);
 
   const gamesByDate = useMemo(() => {
     const map = new Map<string, Game[]>();
@@ -101,7 +102,7 @@ export function ScheduleCalendar({ games }: ScheduleCalendarProps) {
     } else setMonth((m) => m + 1);
   };
 
-  const today = now.toISOString().slice(0, 10);
+  const today = teamTodayIsoDate();
 
   return (
     <div className="card-tech overflow-hidden rounded-lg border">

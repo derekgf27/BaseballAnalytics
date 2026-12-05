@@ -26,7 +26,9 @@ Open [http://localhost:3000](http://localhost:3000). Choose **Analyst** or **Coa
 1. In the Supabase dashboard, open **SQL Editor** in the left sidebar.
 2. Click **New query**.
 3. Open `supabase/schema.sql` in this repo, copy its full contents, and paste into the SQL Editor.
-4. Click **Run** (or press Ctrl+Enter). You should see “Success. No rows returned.” Tables created: `games`, `players`, `plate_appearances`, `defensive_events`, `player_ratings`, `game_lineups`.
+4. Click **Run** (or press Ctrl+Enter). You should see “Success. No rows returned.” This creates every table, plus the `save_plate_appearance` function that the Record page uses to save a plate appearance and its pitch log in one transaction.
+
+**Existing database?** Run any files in `supabase/migrations/` you have not applied yet, in filename order. In particular, run **`20261205_save_plate_appearance_rpc.sql`**. Until you do, the app falls back to the older two-step save.
 
 ### 3. Add env vars
 
@@ -64,7 +66,7 @@ Login uses **usernames** (e.g. `coach.rivera`). Supabase still stores an interna
 
 ### Sign in with Google
 
-1. **Google Cloud Console** ([console.cloud.google.com](https://console.cimage.pngloud.google.com)):
+1. **Google Cloud Console** ([console.cloud.google.com](https://console.cloud.google.com)):
    - Create or select a project.
    - **APIs & Services → Credentials → Create credentials → OAuth client ID**.
    - Application type: **Web application**.
@@ -80,7 +82,8 @@ Login uses **usernames** (e.g. `coach.rivera`). Supabase still stores an interna
 ### All sign-in methods
 
 - (Optional) Set **`ALLOWED_EMAILS`** in Vercel / `.env.local` to a comma-separated allowlist (applies to Google and email). If unset, any authenticated user can access.
-- **Row Level Security:** After auth works, run `supabase/rls_policies.sql` in the SQL Editor so anonymous traffic cannot read tables. Adjust policies for your org.
+- **Row Level Security:** After auth works, run `supabase/migrations/20260611_rls_role_based_security.sql` in the SQL Editor. It replaces the open "allow all" policies from `schema.sql`, so anonymous traffic can no longer read or write tables. Adjust policies for your org.
+- If you turn sign-in off again (`AUTH_REQUIRED` unset) after running that migration, the app will look empty: the browser talks to Supabase as `anon`, which those policies block.
 
 ### Roles (coach vs analyst)
 
@@ -112,9 +115,9 @@ Replace `public/favicon.svg` with maskable PNG icons (192×192 / 512×512) when 
 
 ## Design and architecture
 
-- **Data model & screen flow:** see root `../DESIGN.md`.
 - **Architecture & folder structure:** see `ARCHITECTURE.md`.
-- **Phase 2 work:** see `TODO.md`.
+- **Coach UI design notes:** see `DESIGN-COACH-UI.md`.
+- **Open work:** see `TODO.md`.
 
 ## Batting stats (derived)
 

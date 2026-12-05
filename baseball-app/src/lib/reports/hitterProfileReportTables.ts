@@ -11,7 +11,7 @@ import {
   type BattingSheetColumnMode,
   type ProfileBattingColumnDef,
 } from "@/components/analyst/battingStatsSheetModel";
-import { battingLineWithCountStateContact, buildBattingDisciplineLineAtCountState } from "@/lib/compute/statsSheetCountStateContact";
+import { buildBattingDisciplineLineAtCountState } from "@/lib/compute/statsSheetCountStateContact";
 import {
   buildProfileRecentGameRows,
   PROFILE_RECENT_GAMES_COUNT,

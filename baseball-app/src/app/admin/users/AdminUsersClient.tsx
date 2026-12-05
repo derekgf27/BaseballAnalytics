@@ -210,7 +210,7 @@ export function AdminUsersClient({
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("created");
   const [sortAsc, setSortAsc] = useState(false);
-  const [page, setPage] = useState(1);
+  const [pageRaw, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(true);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -261,18 +261,20 @@ export function AdminUsersClient({
   }, [users, searchQuery, roleFilter, sortKey, sortAsc]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
+  // Clamp instead of correcting state in an effect (e.g. after a delete empties the last page).
+  const page = Math.min(pageRaw, totalPages);
   const pageUsers = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
     return filteredUsers.slice(start, start + PAGE_SIZE);
   }, [filteredUsers, page]);
 
-  useEffect(() => {
+  // New search / filter / sort → back to page 1 (adjust state during render, not in an effect).
+  const listKey = `${searchQuery}|${roleFilter}|${sortKey}|${sortAsc}`;
+  const [prevListKey, setPrevListKey] = useState(listKey);
+  if (listKey !== prevListKey) {
+    setPrevListKey(listKey);
     setPage(1);
-  }, [searchQuery, roleFilter, sortKey, sortAsc]);
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+  }
 
   const closeCreateForm = useCallback(() => {
     if (busy) return;

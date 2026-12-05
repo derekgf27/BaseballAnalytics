@@ -1,25 +1,17 @@
-# Phase 2 TODO
+# Open work
 
-## Data & backend
-- [x] **Games & Players UI** — Add/edit games and players from Analyst → Games and Analyst → Players (Settings page removed).
-- [ ] **Game lineup table** — Use `game_lineups` so Coach Lineup shows today’s game lineup, not “first 9 players”.
-- [ ] **RLS** — Restrict coach to read-only; e.g. coach role can only call API routes that return computed views (no direct table select).
-- [ ] **Optional auth** — Simple login (e.g. Supabase Auth) to separate analyst vs coach if needed. Planned: protect Analyst side; Coach can stay open or read-only.
+Last reviewed: 2026-12-05. The original Phase 2 items are done: games/players UI, game lineups, auth + roles, role-based RLS, charts, date-range filters, PDF exports, and the PWA.
 
-## Analyst mode
-- [ ] **Rating overrides** — Form on player profile to edit 1–5 and call `upsertPlayerRating` (with overridden_at/overridden_by).
-- [ ] **Charts** — Implement from events:
-  - Contact quality distribution (count by contact_quality).
-  - Chase tendencies (chase rate by count or zone if you add zone later).
-  - Late-game performance (inning ≥ 7, result distribution).
-- [ ] **Defensive event logging** — UI to log defensive_events (decision_type, outcome) from game log page.
-- [ ] **Mobile-first polish** — Larger tap targets, optional PWA for field use.
+## Database / deployment
+- [ ] Run `supabase/migrations/20261205_save_plate_appearance_rpc.sql` on every existing Supabase project (atomic PA + pitch log save).
+- [ ] Decide on sign-in. The code currently has login turned off (`LOGIN_TEMPORARILY_DISABLED`). If the role-based RLS migration is applied, anonymous traffic sees no data.
+- [ ] Team pitching saves (`getTeamPitchingStats`) count games that are not finalized. Per-player save counts only count finalized games. Make the two consistent.
 
-## Coach mode
-- [ ] **Alerts** — Tie substitution alerts to lineup + defense_trust + inning/score (e.g. “Consider defensive sub for X in 8th”).
-- [ ] **Green-light** — Optional: filter by “today’s lineup” only.
+## Code health
+- [ ] Split `analyst/record/RecordPageClient.tsx` (~4,700 lines) into focused hooks/components (save flow, baserunning, pitch-tracker sync, substitutions).
+- [ ] Convert the remaining client-only screens to server rendering: Lineup builder, Compare players, Coach pitch tracker.
+- [ ] Expand unit tests beyond `lib/compute` core stats (splits, pitch-type profiles, insights rules).
 
-## Product
-- [ ] **Export** — CSV/Excel export of events for backup or external analysis.
-- [ ] **Multi-game trends** — Simple “last 5 games” or date-range filters for analyst charts.
-- [ ] **Defense_trust computation** — Derive from defensive_events outcomes when that data exists.
+## Product ideas
+- [ ] CSV export of raw events for backup.
+- [ ] Defensive event logging UI and derive `defense_trust` from outcomes.

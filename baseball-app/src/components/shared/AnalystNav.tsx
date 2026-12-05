@@ -1,6 +1,8 @@
 "use client";
 
-import { Suspense, useState, useEffect, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
+import { useLocalStorageItem, writeLocalStorageItem } from "@/hooks/useLocalStorageItem";
 import Link from "next/link";
 import { guardNavUntilSidebarExpanded } from "@/lib/sidebarCollapsedNav";
 import { AnalystNavLinks, AnalystNavLinksFallback } from "./AnalystNavLinks";
@@ -8,27 +10,11 @@ import { AnalystNavLinks, AnalystNavLinksFallback } from "./AnalystNavLinks";
 const STORAGE_KEY = "analyst-sidebar-collapsed";
 
 export function AnalystNav({ footer }: { footer?: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [prefsReady, setPrefsReady] = useState(false);
+  // Stored preference; the server render and hydration use the expanded default.
+  const prefsReady = useIsClient();
+  const collapsed = useLocalStorageItem(STORAGE_KEY) === "true";
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored !== null) setCollapsed(stored === "true");
-    } catch {
-      // ignore
-    }
-    setPrefsReady(true);
-  }, []);
-
-  const persistCollapsed = (next: boolean) => {
-    setCollapsed(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // ignore
-    }
-  };
+  const persistCollapsed = (next: boolean) => writeLocalStorageItem(STORAGE_KEY, String(next));
 
   const expandOnly = () => persistCollapsed(false);
   const showCollapsed = prefsReady && collapsed;

@@ -2,7 +2,6 @@
  * Batter results by pitch type (terminal logged pitch) — shared labels and row builders for UI.
  */
 
-import { fmtDecimalNoLeadingZero } from "@/lib/format";
 import type { BattingStats, PitchTypeBucketKey, PitchTypeBucketProfile } from "@/lib/types";
 import {
   formatPitchTypeBaa,

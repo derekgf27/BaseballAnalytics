@@ -106,7 +106,7 @@ export function BattingPitchTypeTable({
       </div>
       {typed > 0 ? (
         <p className="mt-2 text-[11px] text-[var(--text-faint)]">
-          {typed.toLocaleString()} typed pitch{typed === 1 ? "" : "es"} seen in sample.
+          {typed.toLocaleString("en-US")} typed pitch{typed === 1 ? "" : "es"} seen in sample.
         </p>
       ) : showAllPitchTypes ? (
         <p className="mt-2 text-[11px] text-[var(--text-faint)]">

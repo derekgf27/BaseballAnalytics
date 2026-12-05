@@ -34,14 +34,19 @@ export function QuickAddPitcherModal({
 
   const teamLabel = opponentTeam.trim();
 
-  useEffect(() => {
-    if (!open) return;
-    setName("");
-    setJersey("");
-    setThrows("");
-    setSaving(false);
-    setError(null);
-  }, [open, teamLabel]);
+  // Fresh form each time the modal opens (adjust state during render, not in an effect).
+  const resetKey = open ? teamLabel : null;
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(null);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (resetKey != null) {
+      setName("");
+      setJersey("");
+      setThrows("");
+      setSaving(false);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;

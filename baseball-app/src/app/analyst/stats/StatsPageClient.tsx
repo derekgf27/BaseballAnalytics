@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { SplitView } from "@/components/analyst/BattingStatsSheet";
 import { TeamBattingStatsSections } from "@/components/analyst/TeamBattingStatsSections";
@@ -84,10 +85,7 @@ function useHydrationSafeStatsUrl(
     () => buildStatsUrlState((k) => searchParams.get(k)),
     [searchParams]
   );
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
+  const hydrated = useIsClient();
   return hydrated ? fromHook : serverState;
 }
 
@@ -116,9 +114,9 @@ export function StatsPageClient({
   playerIdToName = {},
   statsUrlState,
 }: StatsPageClientProps) {
-  const batters = initialBatters ?? initialPlayers ?? [];
+  const batters = useMemo(() => initialBatters ?? initialPlayers ?? [], [initialBatters, initialPlayers]);
   const batterIds = useMemo(() => batters.map((p) => p.id), [batters]);
-  const pitchers = initialPitchers ?? [];
+  const pitchers = useMemo(() => initialPitchers ?? [], [initialPitchers]);
   const pitcherIds = useMemo(() => pitchers.map((p) => p.id), [pitchers]);
   const router = useRouter();
   const pathname = usePathname();
@@ -144,29 +142,15 @@ export function StatsPageClient({
   const pitchOpponentKey = optimisticPitchOpponent !== null ? optimisticPitchOpponent : url.po;
   const pitchBatterId = optimisticPitchBatter !== null ? optimisticPitchBatter : url.pb;
 
-  useEffect(() => {
-    if (optimisticBatOpponent !== null && url.bo === optimisticBatOpponent) {
-      setOptimisticBatOpponent(null);
-    }
-  }, [url.bo, optimisticBatOpponent]);
+  // Drop each overlay once the URL has caught up (adjusted during render, not in effects).
 
-  useEffect(() => {
-    if (optimisticBatPitcher !== null && url.bp === optimisticBatPitcher) {
-      setOptimisticBatPitcher(null);
-    }
-  }, [url.bp, optimisticBatPitcher]);
+  if (optimisticBatOpponent !== null && url.bo === optimisticBatOpponent) setOptimisticBatOpponent(null);
 
-  useEffect(() => {
-    if (optimisticPitchOpponent !== null && url.po === optimisticPitchOpponent) {
-      setOptimisticPitchOpponent(null);
-    }
-  }, [url.po, optimisticPitchOpponent]);
+  if (optimisticBatPitcher !== null && url.bp === optimisticBatPitcher) setOptimisticBatPitcher(null);
 
-  useEffect(() => {
-    if (optimisticPitchBatter !== null && url.pb === optimisticPitchBatter) {
-      setOptimisticPitchBatter(null);
-    }
-  }, [url.pb, optimisticPitchBatter]);
+  if (optimisticPitchOpponent !== null && url.po === optimisticPitchOpponent) setOptimisticPitchOpponent(null);
+
+  if (optimisticPitchBatter !== null && url.pb === optimisticPitchBatter) setOptimisticPitchBatter(null);
 
   const replaceQuery = useCallback(
     (mutate: (p: URLSearchParams) => void) => {
@@ -364,13 +348,14 @@ export function StatsPageClient({
     });
   }, [replaceQuery]);
 
+  const battingMatchupGames = battingMatchupPayload?.games;
   const matchupOpponents = useMemo(() => {
-    if (!battingMatchupPayload?.games?.length) return [];
-    return uniqueOpponentNames(battingMatchupPayload.games).map((label) => ({
+    if (!battingMatchupGames?.length) return [];
+    return uniqueOpponentNames(battingMatchupGames).map((label) => ({
       key: opponentNameKey(label),
       label,
     }));
-  }, [battingMatchupPayload?.games]);
+  }, [battingMatchupGames]);
 
   const matchupPitchersByOpponent = useMemo(() => {
     if (!battingMatchupPayload) return {} as Record<string, { id: string; name: string }[]>;
@@ -470,13 +455,14 @@ export function StatsPageClient({
     initialBattingStatsWithSplits,
   ]);
 
+  const pitchingMatchupGames = pitchingMatchupPayload?.games;
   const pitchMatchupOpponents = useMemo(() => {
-    if (!pitchingMatchupPayload?.games?.length) return [];
-    return uniqueOpponentNames(pitchingMatchupPayload.games).map((label) => ({
+    if (!pitchingMatchupGames?.length) return [];
+    return uniqueOpponentNames(pitchingMatchupGames).map((label) => ({
       key: opponentNameKey(label),
       label,
     }));
-  }, [pitchingMatchupPayload?.games]);
+  }, [pitchingMatchupGames]);
 
   const pitchMatchupBattersByOpponent = useMemo(() => {
     if (!pitchingMatchupPayload) return {} as Record<string, { id: string; name: string }[]>;

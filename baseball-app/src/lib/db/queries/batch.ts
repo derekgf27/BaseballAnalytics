@@ -41,8 +41,9 @@ export async function getHitterReportSprayData(playerIds: string[]): Promise<Hit
   const pitchEvents = allBatterPaIds.length > 0 ? await getPitchEventsForPaIds(allBatterPaIds) : [];
   const pitchEventsByBatter: Record<string, PitchEvent[]> = {};
   for (const id of ids) pitchEventsByBatter[id] = [];
+  const paById = new Map(pasAsBatter.map((p) => [p.id, p]));
   for (const pe of pitchEvents) {
-    const pa = pasAsBatter.find((p) => p.id === pe.pa_id);
+    const pa = paById.get(pe.pa_id);
     if (pa && pitchEventsByBatter[pa.batter_id]) pitchEventsByBatter[pa.batter_id].push(pe);
   }
 

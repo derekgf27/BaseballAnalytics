@@ -1,10 +1,4 @@
 "use client";
 
-import { createClientGate } from "@/lib/ui/createClientGate";
-import type { ComponentProps } from "react";
-import type { CoachMatchupClient } from "./CoachMatchupClient";
-
-export const CoachMatchupClientGate = createClientGate<ComponentProps<typeof CoachMatchupClient>>(
-  () => import("./CoachMatchupClient").then((m) => ({ default: m.CoachMatchupClient })),
-  { loadingMessage: "Loading matchup…" }
-);
+/** Server-rendered: the page HTML (tables, stats) arrives with the first response. */
+export { CoachMatchupClient as CoachMatchupClientGate } from "./CoachMatchupClient";

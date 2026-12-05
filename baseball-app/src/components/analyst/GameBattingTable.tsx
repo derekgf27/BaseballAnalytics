@@ -56,8 +56,8 @@ export function GameBatterPitchDetailStack({
       lineupPositionByPlayerId,
       baserunningByPlayerId
     );
-  if (rows.length === 0) return null;
 
+  // Hooks must run before any early return (rows can go 0 → n mid-game).
   const pasByBatterId = useMemo(() => {
     if (pasByBatterIdProp) return pasByBatterIdProp;
     if (!pas?.length) return new Map<string, PlateAppearance[]>();
@@ -79,6 +79,8 @@ export function GameBatterPitchDetailStack({
     }
     return map;
   }, [rows]);
+
+  if (rows.length === 0) return null;
 
   function isCollapsed(): boolean {
     return expandAll !== true;

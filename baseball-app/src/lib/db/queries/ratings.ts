@@ -1,6 +1,7 @@
 import type { PlayerRating } from "@/lib/types";
 import { PLAYER_RATING_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
+import { fetchAllRowsByIds } from "./paginate";
 
 export async function getPlayerRating(playerId: string): Promise<PlayerRating | null> {
   const supabase = await getSupabase();
@@ -20,11 +21,16 @@ export async function getPlayerRatingsBatch(
 ): Promise<Record<string, Pick<PlayerRating, "contact_reliability" | "damage_potential" | "decision_quality" | "defense_trust">>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const { data } = await supabase
-    .from("player_ratings")
-    .select("player_id, contact_reliability, damage_potential, decision_quality, defense_trust")
-    .in("player_id", playerIds);
-  const list = (data ?? []) as Array<PlayerRating & { player_id: string }>;
+  const list = await fetchAllRowsByIds<PlayerRating & { player_id: string }>(
+    playerIds,
+    (chunk) =>
+      supabase
+        .from("player_ratings")
+        .select("player_id, contact_reliability, damage_potential, decision_quality, defense_trust")
+        .in("player_id", chunk)
+        .order("player_id"),
+    { label: "getPlayerRatingsBatch" }
+  );
   const map: Record<string, Pick<PlayerRating, "contact_reliability" | "damage_potential" | "decision_quality" | "defense_trust">> = {};
   for (const row of list) {
     map[row.player_id] = {

@@ -1,3 +1,5 @@
+> **Historical document.** This is the original MVP design proposal. The app has grown well beyond it: auth and roles, pitch tracking, reports, and more. For the current structure, see `baseball-app/ARCHITECTURE.md`.
+
 # Baseball Analytics MVP — Design Proposal
 
 ## 1. Data Model (Event-First)

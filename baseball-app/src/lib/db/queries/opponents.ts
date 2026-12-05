@@ -5,6 +5,7 @@ import {
   uniqueOpponentNames,
 } from "@/lib/opponentUtils";
 import { getSupabase } from "./client";
+import { fetchAllRows } from "./paginate";
 import { getGames, updateGame } from "./games";
 import { getPlayers, updatePlayer } from "./players";
 import type { TrackedOpponentRow } from "./types";
@@ -12,12 +13,12 @@ import type { TrackedOpponentRow } from "./types";
 export async function getTrackedOpponents(): Promise<TrackedOpponentRow[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data } = await supabase
-    .from("tracked_opponents")
-    .select("id, name")
-    .order("created_at", { ascending: false });
-  return (data ?? [])
-    .map((r: { id: string; name: string }) => ({
+  const data = await fetchAllRows<{ id: string; name: string }>(
+    () => supabase.from("tracked_opponents").select("id, name").order("created_at", { ascending: false }).order("id"),
+    { label: "getTrackedOpponents" }
+  );
+  return data
+    .map((r) => ({
       id: r.id,
       name: r.name.trim().replace(/\s+/g, " "),
     }))

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   pitchTrackerPresenceChannelId,
@@ -28,36 +28,38 @@ export function usePitchTrackerPadPresence(
   groupId: string | null,
   mode: "track" | "monitor"
 ) {
-  const [coachPadConnected, setCoachPadConnected] = useState(false);
+  // Which group a coach pad is connected to; derived per group so a switch never shows a stale "online".
+  const [connectedGroupId, setConnectedGroupId] = useState<string | null>(null);
+  const coachPadConnected = groupId != null && connectedGroupId === groupId;
   const [everConnected, setEverConnected] = useState(false);
   const disconnectTimerRef = useRef<number | null>(null);
 
-  const clearDisconnectTimer = () => {
+  const clearDisconnectTimer = useCallback(() => {
     if (disconnectTimerRef.current != null) {
       window.clearTimeout(disconnectTimerRef.current);
       disconnectTimerRef.current = null;
     }
-  };
+  }, []);
 
-  const applyCoachPadConnected = (connected: boolean) => {
+  // Stable per group, so listing it as an effect dependency never re-subscribes the channel.
+  const applyCoachPadConnected = useCallback((connected: boolean) => {
     if (connected) {
       clearDisconnectTimer();
-      setCoachPadConnected(true);
+      setConnectedGroupId(groupId);
       setEverConnected(true);
       return;
     }
     if (disconnectTimerRef.current != null) return;
     disconnectTimerRef.current = window.setTimeout(() => {
       disconnectTimerRef.current = null;
-      setCoachPadConnected(false);
+      setConnectedGroupId(null);
     }, PAD_DISCONNECT_DELAY_MS);
-  };
+  }, [groupId, clearDisconnectTimer]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !groupId) {
       clearDisconnectTimer();
-      setCoachPadConnected(false);
       return;
     }
 
@@ -107,7 +109,7 @@ export function usePitchTrackerPadPresence(
       if (mode === "track") void channel.untrack();
       void supabase.removeChannel(channel);
     };
-  }, [groupId, mode]);
+  }, [groupId, mode, applyCoachPadConnected, clearDisconnectTimer]);
 
   return { coachPadConnected, everConnected };
 }

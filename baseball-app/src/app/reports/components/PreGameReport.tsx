@@ -1197,7 +1197,7 @@ export function PreGameReport({
   const oppSp = oppSpId ? resolvePlayer(oppSpId, overview, roster) : undefined;
   const oppThrows = oppSp?.throws ?? null;
 
-  const ourLineup = overview?.ourLineup ?? [];
+  const ourLineup = useMemo(() => overview?.ourLineup ?? [], [overview?.ourLineup]);
   const rep = overview?.report;
   const lineupStatsMap = overview?.lineupStatsByPlayerId;
   const ourStarterSummary = overview?.ourStarterSummary ?? null;

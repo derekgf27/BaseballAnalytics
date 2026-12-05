@@ -17,64 +17,87 @@ import { buildBattingStatsForVenue, gameOurSideByIdFromGames } from "@/lib/compu
 import { groupPitchEventsByPaId, mergeContactProfileIntoBattingStats } from "@/lib/compute/contactProfileFromPas";
 import { isDemoId } from "../../mockData";
 import type { BattingStats, BattingStatsWithSplits, Game, PlateAppearance } from "@/lib/types";
-import { PLATE_APPEARANCE_COLUMNS } from "../columns";
 import { getSupabase, fetchFieldingErrorCountsForPlayers } from "../client";
 import { getBaserunningTotalsForPlayerIds } from "../baserunning";
 import { getPitchEventsForPaIds } from "../pitchEvents";
+import { getPlateAppearancesByBatters } from "../plateAppearances";
+import { fetchAllRowsByIds } from "../paginate";
+
+type Supabase = NonNullable<Awaited<ReturnType<typeof getSupabase>>>;
+
+type RunsRow = { id: string; pitcher_hand: string | null; runs_scored_player_ids: string[] | null };
+
+/**
+ * PAs where any of `playerIds` scored. Chunked `overlaps` can return the same PA
+ * from two chunks, so rows are de-duplicated by id.
+ */
+async function fetchRunsScoredRows(supabase: Supabase, playerIds: string[]): Promise<RunsRow[]> {
+  const rows = await fetchAllRowsByIds<RunsRow>(
+    playerIds,
+    (chunk) =>
+      supabase
+        .from("plate_appearances")
+        .select("id, pitcher_hand, runs_scored_player_ids")
+        .overlaps("runs_scored_player_ids", chunk)
+        .order("id"),
+    { label: "fetchRunsScoredRows" }
+  );
+  return [...new Map(rows.map((r) => [r.id, r])).values()];
+}
+
+/** Game ids each player was in the starting lineup for. */
+async function fetchStartedGamesByPlayer(
+  supabase: Supabase,
+  playerIds: string[]
+): Promise<Map<string, Set<string>>> {
+  const rows = await fetchAllRowsByIds<{ game_id: string; player_id: string }>(
+    playerIds,
+    (chunk) =>
+      supabase.from("game_lineups").select("game_id, player_id").in("player_id", chunk).order("id"),
+    { label: "fetchStartedGamesByPlayer" }
+  );
+  const startedByPlayer = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const set = startedByPlayer.get(r.player_id) ?? new Set<string>();
+    set.add(r.game_id);
+    startedByPlayer.set(r.player_id, set);
+  }
+  return startedByPlayer;
+}
 
 export async function getBattingStatsForPlayers(
   playerIds: string[]
 ): Promise<Record<string, BattingStats>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select(PLATE_APPEARANCE_COLUMNS)
-    .in("batter_id", playerIds);
-  const allPAs = (data ?? []) as PlateAppearance[];
+  const cleanIds = playerIds.filter((id) => !isDemoId(id));
+
+  // Independent reads — run together.
+  const [allPAs, runsRows, brTotals, eCounts, startedByPlayer] = await Promise.all([
+    getPlateAppearancesByBatters(cleanIds),
+    fetchRunsScoredRows(supabase, cleanIds),
+    getBaserunningTotalsForPlayerIds(playerIds),
+    fetchFieldingErrorCountsForPlayers(supabase, cleanIds),
+    fetchStartedGamesByPlayer(supabase, cleanIds),
+  ]);
+
   const byBatter = new Map<string, PlateAppearance[]>();
   for (const pa of allPAs) {
-    if (!isDemoId(pa.batter_id)) {
-      const list = byBatter.get(pa.batter_id) ?? [];
-      list.push(pa);
-      byBatter.set(pa.batter_id, list);
-    }
+    const list = byBatter.get(pa.batter_id) ?? [];
+    list.push(pa);
+    byBatter.set(pa.batter_id, list);
   }
 
-  // Runs scored: fetch PAs where any of our players scored (in runs_scored_player_ids).
-  let runsByPlayer: Record<string, number> = {};
-  if (playerIds.length > 0) {
-    const { data: pasWithRuns } = await supabase
-      .from("plate_appearances")
-      .select("runs_scored_player_ids")
-      .overlaps("runs_scored_player_ids", playerIds);
-    const list = (pasWithRuns ?? []) as { runs_scored_player_ids: string[] | null }[];
-    for (const playerId of playerIds) {
-      runsByPlayer[playerId] = list.reduce(
-        (sum, pa) => sum + (pa.runs_scored_player_ids ?? []).filter((id) => id === playerId).length,
-        0
-      );
-    }
+  // Runs scored: PAs where any of our players scored (in runs_scored_player_ids).
+  const runsByPlayer: Record<string, number> = {};
+  for (const playerId of playerIds) {
+    runsByPlayer[playerId] = runsRows.reduce(
+      (sum, pa) => sum + (pa.runs_scored_player_ids ?? []).filter((id) => id === playerId).length,
+      0
+    );
   }
 
-  const brTotals = await getBaserunningTotalsForPlayerIds(playerIds);
-
-  const cleanIds = playerIds.filter((id) => !isDemoId(id));
-  const eCounts = await fetchFieldingErrorCountsForPlayers(supabase, cleanIds);
-  const { data: lineupRows } = await supabase
-    .from("game_lineups")
-    .select("game_id, player_id")
-    .in("player_id", cleanIds);
-
-  const startedByPlayer = new Map<string, Set<string>>();
-  for (const row of lineupRows ?? []) {
-    const r = row as { game_id: string; player_id: string };
-    const set = startedByPlayer.get(r.player_id) ?? new Set<string>();
-    set.add(r.game_id);
-    startedByPlayer.set(r.player_id, set);
-  }
-
-  const emptyShell = (playerId: string, startedGames: Set<string>): BattingStats => ({
+  const emptyShell = (playerId: string): BattingStats => ({
     avg: 0,
     obp: 0,
     slg: 0,
@@ -96,7 +119,7 @@ export async function getBattingStatsForPlayers(
     const startedGames = startedByPlayer.get(playerId) ?? new Set<string>();
     let stats = battingStatsFromPAs(pas);
     const br = brTotals[playerId] ?? { sb: 0, cs: 0 };
-    if (!stats && (br.sb > 0 || br.cs > 0)) stats = emptyShell(playerId, startedGames);
+    if (!stats && (br.sb > 0 || br.cs > 0)) stats = emptyShell(playerId);
     if (stats) {
       stats.r = runsByPlayer[playerId] ?? 0;
       if (br.sb > 0 || br.cs > 0) mergeBaserunningIntoBattingStats(stats, br);
@@ -116,12 +139,11 @@ export async function getTeamBattingStats(
   if (!supabase || playerIds.length === 0) return null;
   const ids = playerIds.filter((id) => !isDemoId(id));
   if (ids.length === 0) return null;
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select(PLATE_APPEARANCE_COLUMNS)
-    .in("batter_id", ids);
-  const allPAs = (data ?? []) as PlateAppearance[];
-  const brTotals = await getBaserunningTotalsForPlayerIds(ids);
+  const [allPAs, brTotals, eCountsTeam] = await Promise.all([
+    getPlateAppearancesByBatters(ids),
+    getBaserunningTotalsForPlayerIds(ids),
+    fetchFieldingErrorCountsForPlayers(supabase, ids),
+  ]);
   let teamSb = 0;
   let teamCs = 0;
   for (const id of ids) {
@@ -129,7 +151,6 @@ export async function getTeamBattingStats(
     teamCs += brTotals[id]?.cs ?? 0;
   }
 
-  const eCountsTeam = await fetchFieldingErrorCountsForPlayers(supabase, ids);
   const teamFieldingE = ids.reduce((s, id) => s + (eCountsTeam[id] ?? 0), 0);
 
   if (allPAs.length === 0) {
@@ -171,11 +192,7 @@ export async function getTeamBattingStatsRisp(
   if (!supabase || playerIds.length === 0) return null;
   const ids = playerIds.filter((id) => !isDemoId(id));
   if (ids.length === 0) return null;
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select(PLATE_APPEARANCE_COLUMNS)
-    .in("batter_id", ids);
-  const allPAs = (data ?? []) as PlateAppearance[];
+  const allPAs = await getPlateAppearancesByBatters(ids);
   const rispPAs = allPAs.filter((pa) => isRisp(pa.base_state));
   if (rispPAs.length === 0) return null;
   const teamRuns = rispPAs.reduce(
@@ -195,30 +212,29 @@ export async function getBattingStatsWithSplitsForPlayers(
 ): Promise<Record<string, BattingStatsWithSplits>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select(PLATE_APPEARANCE_COLUMNS)
-    .in("batter_id", playerIds);
-  const allPAs = (data ?? []) as PlateAppearance[];
+  const cleanIds = playerIds.filter((id) => !isDemoId(id));
+
+  // Independent reads — run together.
+  const [allPAs, list, brTotals, startedByPlayer, eCountsSplits] = await Promise.all([
+    getPlateAppearancesByBatters(cleanIds),
+    fetchRunsScoredRows(supabase, cleanIds),
+    getBaserunningTotalsForPlayerIds(playerIds),
+    fetchStartedGamesByPlayer(supabase, cleanIds),
+    fetchFieldingErrorCountsForPlayers(supabase, cleanIds),
+  ]);
+
   const byBatter = new Map<string, PlateAppearance[]>();
   for (const pa of allPAs) {
-    if (!isDemoId(pa.batter_id)) {
-      const list = byBatter.get(pa.batter_id) ?? [];
-      list.push(pa);
-      byBatter.set(pa.batter_id, list);
-    }
+    const list = byBatter.get(pa.batter_id) ?? [];
+    list.push(pa);
+    byBatter.set(pa.batter_id, list);
   }
 
   // Runs overall
-  let runsByPlayer: Record<string, number> = {};
-  let runsVsL: Record<string, number> = {};
-  let runsVsR: Record<string, number> = {};
-  if (playerIds.length > 0) {
-    const { data: pasWithRuns } = await supabase
-      .from("plate_appearances")
-      .select("pitcher_hand, runs_scored_player_ids")
-      .overlaps("runs_scored_player_ids", playerIds);
-    const list = (pasWithRuns ?? []) as { pitcher_hand: string | null; runs_scored_player_ids: string[] | null }[];
+  const runsByPlayer: Record<string, number> = {};
+  const runsVsL: Record<string, number> = {};
+  const runsVsR: Record<string, number> = {};
+  {
     for (const playerId of playerIds) {
       runsByPlayer[playerId] = 0;
       runsVsL[playerId] = 0;
@@ -237,34 +253,20 @@ export async function getBattingStatsWithSplitsForPlayers(
     }
   }
 
-  const brTotals = await getBaserunningTotalsForPlayerIds(playerIds);
-
-  const cleanIds = playerIds.filter((id) => !isDemoId(id));
-  const { data: lineupRows } = await supabase
-    .from("game_lineups")
-    .select("game_id, player_id")
-    .in("player_id", cleanIds);
-
-  const startedByPlayer = new Map<string, Set<string>>();
-  for (const row of lineupRows ?? []) {
-    const r = row as { game_id: string; player_id: string };
-    const set = startedByPlayer.get(r.player_id) ?? new Set<string>();
-    set.add(r.game_id);
-    startedByPlayer.set(r.player_id, set);
-  }
-
-  const eCountsSplits = await fetchFieldingErrorCountsForPlayers(supabase, cleanIds);
-
+  // Both depend only on the PAs — run together.
   const paStatIds = allPAs.map((p) => p.id).filter(Boolean) as string[];
-  const pitchEventsAll = paStatIds.length > 0 ? await getPitchEventsForPaIds(paStatIds) : [];
-  const eventsByPaId = groupPitchEventsByPaId(pitchEventsAll);
-
   const gameIds = [...new Set(allPAs.map((p) => p.game_id).filter(Boolean))] as string[];
-  let gameOurSideById = new Map<string, "home" | "away">();
-  if (gameIds.length > 0) {
-    const { data: gameRows } = await supabase.from("games").select("id, our_side").in("id", gameIds);
-    gameOurSideById = gameOurSideByIdFromGames((gameRows ?? []) as Pick<Game, "id" | "our_side">[]);
-  }
+  const [pitchEventsAll, gameRows] = await Promise.all([
+    paStatIds.length > 0 ? getPitchEventsForPaIds(paStatIds) : Promise.resolve([]),
+    fetchAllRowsByIds<Pick<Game, "id" | "our_side">>(
+      gameIds,
+      (chunk) => supabase.from("games").select("id, our_side").in("id", chunk).order("id"),
+      { label: "batting splits games" }
+    ),
+  ]);
+  const eventsByPaId = groupPitchEventsByPaId(pitchEventsAll);
+  const gameOurSideById =
+    gameRows.length > 0 ? gameOurSideByIdFromGames(gameRows) : new Map<string, "home" | "away">();
 
   const result: Record<string, BattingStatsWithSplits> = {};
   for (const playerId of playerIds) {

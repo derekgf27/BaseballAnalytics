@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
+import { useLocalStorageItem, writeLocalStorageItem } from "@/hooks/useLocalStorageItem";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { guardNavUntilSidebarExpanded } from "@/lib/sidebarCollapsedNav";
@@ -11,27 +13,11 @@ const LINKS = [{ href: "/admin/users", label: "Users", icon: "\u{1F465}", exact:
 
 export function AdminNav({ footer }: { footer?: ReactNode }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
-  const [prefsReady, setPrefsReady] = useState(false);
+  // Stored preference; the server render and hydration use the expanded default.
+  const prefsReady = useIsClient();
+  const collapsed = useLocalStorageItem(STORAGE_KEY) === "true";
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored !== null) setCollapsed(stored === "true");
-    } catch {
-      // ignore
-    }
-    setPrefsReady(true);
-  }, []);
-
-  const persistCollapsed = (next: boolean) => {
-    setCollapsed(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // ignore
-    }
-  };
+  const persistCollapsed = (next: boolean) => writeLocalStorageItem(STORAGE_KEY, String(next));
 
   const expandOnly = () => persistCollapsed(false);
   const showCollapsed = prefsReady && collapsed;

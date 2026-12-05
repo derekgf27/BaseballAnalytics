@@ -4,7 +4,7 @@
  * Tap bases to set runner state. base_state = "1st, 2nd, 3rd" as 3-char string "100" = first only.
  * With runner tracking: tap occupied base → tap destination to move; quick advance / clear buttons.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { BaseState } from "@/lib/types";
 
 const BASE_LABELS = ["1st", "2nd", "3rd"] as const;
@@ -102,7 +102,7 @@ export function BaseStateSelector({
   currentBatterId,
   onBaserunning,
 }: BaseStateSelectorProps) {
-  const [moveFromBase, setMoveFromBase] = useState<0 | 1 | 2 | null>(null);
+  const [moveFromBaseRaw, setMoveFromBase] = useState<0 | 1 | 2 | null>(null);
 
   const bits = value.split("").map((c) => c === "1");
   const runnerTracking = Boolean(onRunnerChange && runnerOptions.length > 0);
@@ -113,10 +113,9 @@ export function BaseStateSelector({
     [runnerOptions, currentBatterId]
   );
 
-  useEffect(() => {
-    if (moveFromBase == null) return;
-    if (!bits[moveFromBase] || !runnerIds[moveFromBase]) setMoveFromBase(null);
-  }, [bits, runnerIds, moveFromBase]);
+  // A pending "move runner" is void once that base empties (derived, not cleared in an effect).
+  const moveFromBase =
+    moveFromBaseRaw != null && bits[moveFromBaseRaw] && runnerIds[moveFromBaseRaw] ? moveFromBaseRaw : null;
 
   const bitsToState = (next: boolean[]): BaseState =>
     next.map((b) => (b ? "1" : "0")).join("") as BaseState;

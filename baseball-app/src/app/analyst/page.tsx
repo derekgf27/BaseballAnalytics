@@ -9,12 +9,13 @@ import {
   getTeamPitchingStats,
 } from "@/lib/db/queries";
 import { selectPlayersToWatch } from "@/lib/playersToWatch";
-import { computeTeamRecordFromGames, formatTeamRecordString } from "@/lib/gameRecord";
+import { computeTeamRecordFromGames, formatTeamRecordString, isGameFinalized } from "@/lib/gameRecord";
 import { fmtDecimalNoLeadingZero, fmtPitchDecimal, formatDateMMDDYYYY, formatPPa } from "@/lib/format";
 import { ScheduleCalendarGate } from "./ScheduleCalendarGate";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import type { Game } from "@/lib/types";
-import { analystGameLogHref } from "@/lib/analystRoutes";
+import { teamTodayIsoDate } from "@/lib/teamDate";
+import { analystRecordHref } from "@/lib/analystRoutes";
 
 function formatAvgLike(val: number): string {
   return fmtDecimalNoLeadingZero(val, 3);
@@ -60,19 +61,10 @@ function getOpponentLabel(game: Game): string {
   return game.our_side === "home" ? `vs ${opponent}` : `@ ${opponent}`;
 }
 
-/** YYYY-MM-DD in the user's local calendar (game `date` fields are calendar dates, not UTC instants). */
-function localCalendarDateKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-/** First upcoming game (`date` >= today local), or null. */
-function getNextGame(games: Game[]): Game | null {
-  const today = localCalendarDateKey(new Date());
+/** First game still to be played or recorded (`date` >= today in the team's time zone, not finalized), or null. */
+function getNextGame(games: Game[], today: string): Game | null {
   const sorted = [...games].sort((a, b) => a.date.localeCompare(b.date));
-  return sorted.find((g) => g.date >= today) ?? null;
+  return sorted.find((g) => g.date >= today && !isGameFinalized(g)) ?? null;
 }
 
 export default async function AnalystDashboard() {
@@ -94,7 +86,9 @@ export default async function AnalystDashboard() {
         ) / decidedGames.length
       : null;
   const clubPlayers = players.filter(isClubRosterPlayer);
-  const nextGame = getNextGame(games);
+  const today = teamTodayIsoDate();
+  const nextGame = getNextGame(games, today);
+  const nextGameIsToday = nextGame?.date === today;
   const battingStatsPlayerIds = clubPlayers
     .filter((p) => !isPitcherPlayer(p))
     .map((p) => p.id);
@@ -138,17 +132,17 @@ export default async function AnalystDashboard() {
         </div>
         {nextGame ? (
           <Link
-            href={analystGameLogHref(nextGame.id)}
+            href={analystRecordHref(nextGame.id)}
             className="card-tech card-hover group flex flex-col justify-center rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-dim)]/40 p-4 transition hover:border-[var(--accent)]/70 hover:bg-[var(--accent-dim)]/60"
           >
             <span className="text-xs font-medium uppercase tracking-wider text-[var(--accent)]">
-              Next game
+              {nextGameIsToday ? "Today's game" : "Next game"}
             </span>
             <span className="mt-1 text-sm font-medium text-[var(--text)]">
               {formatDateMMDDYYYY(nextGame.date)} — {getOpponentLabel(nextGame)}
             </span>
             <span className="mt-1 text-xs text-[var(--text-muted)] group-hover:text-[var(--accent)]">
-              Open game log →
+              {nextGameIsToday ? "Start recording →" : "Open in Record →"}
             </span>
           </Link>
         ) : (

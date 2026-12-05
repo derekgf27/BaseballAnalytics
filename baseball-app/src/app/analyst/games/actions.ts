@@ -8,7 +8,6 @@ import {
   getGame,
   getSavedLineups,
   getSavedLineupWithSlots,
-  getPlayers,
   deleteGame as deleteGameQuery,
   deletePlateAppearancesByGame,
   deleteAllPlateAppearances,

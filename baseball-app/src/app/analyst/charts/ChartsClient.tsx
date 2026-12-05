@@ -8,7 +8,7 @@ import { parseSprayResultFilterKey } from "@/lib/sprayChartFilters";
 import { unmountCaptureStyles } from "@/lib/reports/htmlElementPdf";
 import { downloadChartsReportPdf } from "@/lib/reports/chartsReportPdf";
 import type { Game, Player } from "@/lib/types";
-import type { ChartPaRow, ChartUrlFilters, LeaderSortKey, SprayChartRow } from "./chartTypes";
+import type { ChartPaRow, ChartUrlFilters, SprayChartRow } from "./chartTypes";
 import {
   buildChartsFilterChips,
   buildChartsFilterSummary,
@@ -178,7 +178,6 @@ export function ChartsClient({
 
   const {
     totalBatterBip,
-    totalBatterHitsOnBip,
     batterHitPct,
     baselineBatterHitPct,
     teamKPct,
@@ -248,7 +247,8 @@ export function ChartsClient({
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--text)]">Team charts</h1>
-              <p className="text-[10px] tabular-nums text-[var(--text-muted)]">
+              {/* Export timestamp is only shown in the PDF; the browser value is the one that matters. */}
+              <p className="text-[10px] tabular-nums text-[var(--text-muted)]" suppressHydrationWarning>
                 Exported {new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
               </p>
             </div>

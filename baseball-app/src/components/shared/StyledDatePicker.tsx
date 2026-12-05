@@ -52,10 +52,13 @@ export function StyledDatePicker({
     };
   }, []);
 
-  useEffect(() => {
+  // Follow external value changes (adjust state during render, not in an effect).
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     const d = fromYYYYMMDD(value);
     if (d) setMonth(d);
-  }, [value]);
+  }
 
   useEffect(() => {
     if (!open) return;

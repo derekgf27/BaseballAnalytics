@@ -27,7 +27,6 @@ import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import {
   analystGameLogHref,
   analystGameReviewHref,
-  analystOpponentDetailHref,
   analystRecordHref,
 } from "@/lib/analystRoutes";
 import { defaultClubTeamNameFromGames } from "@/lib/defaultClubTeamName";
@@ -396,7 +395,13 @@ function GameForm({
     [matchupGame, oppBallparkSide, players]
   );
 
-  useEffect(() => {
+  // Prefill starting pitchers when the game (or its saved SPs) changes — adjusted during render.
+  const spSourceKey = game
+    ? `${game.id}|${game.our_side}|${game.starting_pitcher_home_id ?? ""}|${game.starting_pitcher_away_id ?? ""}`
+    : null;
+  const [prevSpSourceKey, setPrevSpSourceKey] = useState(spSourceKey);
+  if (spSourceKey !== prevSpSourceKey) {
+    setPrevSpSourceKey(spSourceKey);
     if (game) {
       setSpOur(
         (game.our_side === "home" ? game.starting_pitcher_home_id : game.starting_pitcher_away_id) ?? ""
@@ -408,12 +413,7 @@ function GameForm({
       setSpOur("");
       setSpOpp("");
     }
-  }, [
-    game?.id,
-    game?.our_side,
-    game?.starting_pitcher_home_id,
-    game?.starting_pitcher_away_id,
-  ]);
+  }
 
   useEffect(() => {
     if (!game?.id) return;

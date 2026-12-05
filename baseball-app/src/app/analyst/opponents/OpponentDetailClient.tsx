@@ -141,11 +141,12 @@ export function OpponentDetailClient({
   }, [players, opponentName]);
 
   /** Our pitchers who faced these opponent hitters (not tagged for this opponent). */
+  const battingMatchupPas = battingMatchupPayload?.pas;
   const ourTeamPitchersFlat = useMemo(() => {
-    if (!battingMatchupPayload?.pas?.length) return null;
+    if (!battingMatchupPas?.length) return null;
     const seen = new Set<string>();
     const rows: { id: string; name: string }[] = [];
-    for (const pa of battingMatchupPayload.pas) {
+    for (const pa of battingMatchupPas) {
       if (!pa.pitcher_id || opponentTaggedIds.has(pa.pitcher_id)) continue;
       if (seen.has(pa.pitcher_id)) continue;
       seen.add(pa.pitcher_id);
@@ -156,14 +157,15 @@ export function OpponentDetailClient({
     }
     rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
     return rows;
-  }, [battingMatchupPayload?.pas, opponentTaggedIds, playerIdToName]);
+  }, [battingMatchupPas, opponentTaggedIds, playerIdToName]);
 
   /** Our batters who faced these opponent pitchers (not tagged for this opponent). */
+  const pitchingMatchupPas = pitchingMatchupPayload?.pas;
   const ourTeamBattersFlat = useMemo(() => {
-    if (!pitchingMatchupPayload?.pas?.length) return null;
+    if (!pitchingMatchupPas?.length) return null;
     const seen = new Set<string>();
     const rows: { id: string; name: string }[] = [];
-    for (const pa of pitchingMatchupPayload.pas) {
+    for (const pa of pitchingMatchupPas) {
       if (!pa.batter_id || opponentTaggedIds.has(pa.batter_id)) continue;
       if (seen.has(pa.batter_id)) continue;
       seen.add(pa.batter_id);
@@ -174,7 +176,7 @@ export function OpponentDetailClient({
     }
     rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
     return rows;
-  }, [pitchingMatchupPayload?.pas, opponentTaggedIds, playerIdToName]);
+  }, [pitchingMatchupPas, opponentTaggedIds, playerIdToName]);
 
   const startedGamesByPlayerBatting = useMemo(() => {
     const m = new Map<string, Set<string>>();

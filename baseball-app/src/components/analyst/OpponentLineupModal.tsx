@@ -315,13 +315,21 @@ export function OpponentLineupModal({
   const [templatesMenuOpen, setTemplatesMenuOpen] = useState(false);
   const [templateLoading, setTemplateLoading] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setPositionError(null);
-    setTemplatesMenuOpen(false);
-    setTemplateLoading(false);
-    setLineup(orderedSlotsToState(initialOrderedSlots, playerMap));
-  }, [open, initialOrderedSlots, playerMap]);
+  // Reset when opened, or when the saved lineup / roster actually changes. Keyed on content,
+  // not object identity, so an unrelated parent re-render never wipes in-progress edits.
+  const resetKey = open
+    ? `${initialOrderedSlots.map((s) => `${s.player_id}:${s.position ?? ""}`).join(",")}|${playerMap.size}`
+    : null;
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(null);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (resetKey != null) {
+      setPositionError(null);
+      setTemplatesMenuOpen(false);
+      setTemplateLoading(false);
+      setLineup(orderedSlotsToState(initialOrderedSlots, playerMap));
+    }
+  }
 
   useEffect(() => {
     if (!open || !isOur) return;
@@ -514,6 +522,7 @@ export function OpponentLineupModal({
                         <button
                           type="button"
                           role="option"
+                          aria-selected={false}
                           onClick={() => void handleLoadTemplate(t.id)}
                           className="block w-full px-3 py-1.5 text-left text-xs text-[var(--text)] hover:bg-[var(--bg-elevated)] hover:text-[var(--accent)]"
                         >

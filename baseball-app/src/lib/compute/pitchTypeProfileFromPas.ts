@@ -16,7 +16,6 @@ import type {
   PitchTypeBucketCounts,
   PitchTypeBucketKey,
   PitchTypeBucketProfile,
-  PitchTrackerPitchType,
   PlateAppearance,
 } from "@/lib/types";
 
@@ -490,33 +489,6 @@ export function aggregatePitchTypeBuckets(
     }
   }
   return { typedTotal, buckets };
-}
-
-function emptyTerminalTallies(): Record<PitchTypeBucketKey, { ab: number; h: number }> {
-  const out = {} as Record<PitchTypeBucketKey, { ab: number; h: number }>;
-  for (const bucket of ALL_PITCH_STAT_BUCKETS) out[bucket] = { ab: 0, h: 0 };
-  return out;
-}
-
-/** BAA sample: opponent AB and hits where the **last logged pitch** maps to each bucket. */
-function aggregatePitchTypeTerminalAbHits(
-  pas: PlateAppearance[],
-  eventsByPaId: Map<string, PitchEvent[]>
-): Record<PitchTypeBucketKey, { ab: number; h: number }> {
-  const tallies = emptyTerminalTallies();
-  for (const pa of pas) {
-    if (!paCountsAsAtBatAgainst(pa)) continue;
-    const evs = eventsByPaId.get(pa.id);
-    if (!evs || evs.length === 0) continue;
-    const last = evs[evs.length - 1]!;
-    const b = normalizePitchTypeBucket(last.pitch_type);
-    if (b == null) continue;
-    const cell = tallies[b] ?? { ab: 0, h: 0 };
-    if (!tallies[b]) tallies[b] = cell;
-    cell.ab += 1;
-    if (PA_HIT_RESULTS.has(pa.result)) cell.h += 1;
-  }
-  return tallies;
 }
 
 function fillPitchTerminalAbHitFields(

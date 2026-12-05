@@ -77,11 +77,16 @@ export function MatchupGlanceModal({
   onClose: () => void;
 }) {
   const dialogRef = useFocusTrap(open);
-  const [careerPas, setCareerPas] = useState<PlateAppearance[]>([]);
-  const [loading, setLoading] = useState(false);
-
   const batterId = batter?.id ?? null;
   const pitcherId = pitcher?.id ?? null;
+  // Result is keyed by the request, so loading / empty states are derived, never reset in an effect.
+  const careerKey = open && batterId && pitcherId ? `${batterId}|${pitcherId}` : null;
+  const [careerResult, setCareerResult] = useState<{ key: string; rows: PlateAppearance[] } | null>(null);
+  const careerPas = useMemo(
+    () => (careerResult && careerResult.key === careerKey ? careerResult.rows : []),
+    [careerResult, careerKey]
+  );
+  const loading = careerKey != null && careerResult?.key !== careerKey;
 
   useEffect(() => {
     if (!open) return;
@@ -93,21 +98,15 @@ export function MatchupGlanceModal({
   }, [open, onClose]);
 
   useEffect(() => {
-    if (!open || !batterId || !pitcherId) {
-      setCareerPas([]);
-      return;
-    }
+    if (careerKey == null || !batterId || !pitcherId) return;
     let cancelled = false;
-    setLoading(true);
     void fetchMatchupPriorPasAction(batterId, pitcherId).then((rows) => {
-      if (cancelled) return;
-      setCareerPas(rows);
-      setLoading(false);
+      if (!cancelled) setCareerResult({ key: careerKey, rows });
     });
     return () => {
       cancelled = true;
     };
-  }, [open, batterId, pitcherId]);
+  }, [careerKey, batterId, pitcherId]);
 
   const hands = useMemo(
     () => handednessLabel(batter?.bats, pitcher?.throws),

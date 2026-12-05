@@ -98,7 +98,9 @@ export function battingStatsFromPAs(
   const h = single + double + triple + hr;
   const tb = single + 2 * double + 3 * triple + 4 * hr;
 
-  const obp = pa > 0 ? (h + walks + hbp) / pa : 0;
+  // Standard OBP denominator: AB + BB + HBP + SF (sacrifice bunts excluded).
+  const obpDenom = ab + walks + hbp + sf;
+  const obp = obpDenom > 0 ? (h + walks + hbp) / obpDenom : 0;
   const slg = ab >= 1 ? tb / ab : 0;
   const avg = ab >= 1 ? h / ab : 0;
   const ops = obp + slg;
@@ -191,7 +193,8 @@ export function lineupAggregateFromBattingStats(
       double + triple + hr;
 
     const walks = bb + ibb;
-    const obp = pa > 0 ? (h + walks + hbp) / pa : 0;
+    const obpDenom = ab + walks + hbp + sf;
+    const obp = obpDenom > 0 ? (h + walks + hbp) / obpDenom : 0;
     const single = Math.max(0, h - double - triple - hr);
     const tb = single + 2 * double + 3 * triple + 4 * hr;
     const slg = ab >= 1 ? tb / ab : 0;

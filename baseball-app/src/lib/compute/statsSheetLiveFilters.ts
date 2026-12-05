@@ -155,7 +155,7 @@ export function pitchingStatsForSheetLiveFilters(
   gameOurSideById?: Map<string, GameVenueSide>
 ): PitchingStats | undefined {
   const allPitcherPas = pas.filter((pa) => pa.pitcher_id === pitcherId);
-  let sub = allPitcherPas.filter(
+  const sub = allPitcherPas.filter(
     (pa) =>
       paMatchesStatsRunnersFilter(pa, runnersFilter) &&
       (finalCountBucket ? paMatchesFinalCountBucket(pa, finalCountBucket) : true) &&

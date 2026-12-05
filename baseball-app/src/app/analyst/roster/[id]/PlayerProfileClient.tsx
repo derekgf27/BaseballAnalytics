@@ -726,11 +726,14 @@ export function PlayerProfileClient({
   const [deletePreview, setDeletePreview] = useState<PlayerDeletionPreview | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Closing the dialog drops the preview (adjust state during render, not in an effect).
+  const [prevDeleteOpen, setPrevDeleteOpen] = useState(deleteOpen);
+  if (deleteOpen !== prevDeleteOpen) {
+    setPrevDeleteOpen(deleteOpen);
+    if (!deleteOpen) setDeletePreview(null);
+  }
   useEffect(() => {
-    if (!deleteOpen) {
-      setDeletePreview(null);
-      return;
-    }
+    if (!deleteOpen) return;
     let cancelled = false;
     void getPlayerDeletionPreviewAction(player.id).then((p) => {
       if (!cancelled) setDeletePreview(p);

@@ -3,6 +3,7 @@ import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import { isDemoId } from "../mockData";
 import type { PlateAppearance } from "@/lib/types";
 import { getSupabase } from "./client";
+import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
 import { getPlayers } from "./players";
 
 export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
@@ -20,11 +21,7 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
   if (!supabase || gameIds.length === 0) return [];
   const clean = gameIds.filter((id) => !isDemoId(id));
   if (clean.length === 0) return [];
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning_half")
-    .in("game_id", clean);
-  const rows = (data ?? []) as {
+  const rows = await fetchAllRowsByIds<{
     game_id: string;
     batter_id: string;
     pitcher_id: string | null;
@@ -32,7 +29,16 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
     result: string;
     pitcher_hand: string | null;
     inning_half: string | null;
-  }[];
+  }>(
+    clean,
+    (chunk) =>
+      supabase
+        .from("plate_appearances")
+        .select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning_half")
+        .in("game_id", chunk)
+        .order("id"),
+    { label: "getSprayChartRowsForGames" }
+  );
   return rows
     .filter(
       (r) =>
@@ -65,10 +71,7 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
     roster.filter((p) => !isDemoId(p.id) && isClubRosterPlayer(p) && isPitcherPlayer(p)).map((p) => p.id)
   );
   if (clubPitcherIds.size === 0) return [];
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning, base_state");
-  const rows = (data ?? []) as {
+  const rows = await fetchAllRows<{
     game_id: string;
     batter_id: string;
     pitcher_id: string | null;
@@ -77,7 +80,10 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
     pitcher_hand: string | null;
     inning: number | null;
     base_state: string | null;
-  }[];
+  }>(
+    () => supabase.from("plate_appearances").select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning, base_state").order("id"),
+    { label: "getTeamPlateAppearancesForPitchingSpray" }
+  );
   return rows
     .filter(
       (r) =>
@@ -110,10 +116,7 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
 > {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select("game_id, batter_id, hit_direction, result, pitcher_hand, inning, base_state");
-  const rows = (data ?? []) as {
+  const rows = await fetchAllRows<{
     game_id: string;
     batter_id: string;
     hit_direction: string | null;
@@ -121,7 +124,10 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
     pitcher_hand: string | null;
     inning: number | null;
     base_state: string | null;
-  }[];
+  }>(
+    () => supabase.from("plate_appearances").select("game_id, batter_id, hit_direction, result, pitcher_hand, inning, base_state").order("id"),
+    { label: "getTeamPlateAppearancesForSpray" }
+  );
   return rows.filter(
     (r) =>
       !isDemoId(r.game_id) &&
@@ -162,12 +168,7 @@ export async function getTeamPlateAppearancesForCharts(): Promise<
     roster.filter((p) => !isDemoId(p.id) && isClubRosterPlayer(p) && !isPitcherPlayer(p)).map((p) => p.id)
   );
   if (clubBatterIds.size === 0) return [];
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select(
-      "game_id, batter_id, result, inning, base_state, pitcher_hand, batted_ball_type, pitches_seen, strikes_thrown, first_pitch_strike"
-    );
-  const rows = (data ?? []) as {
+  const rows = await fetchAllRowsByIds<{
     game_id: string;
     batter_id: string;
     result: PlateAppearance["result"];
@@ -178,7 +179,18 @@ export async function getTeamPlateAppearancesForCharts(): Promise<
     pitches_seen: number | null;
     strikes_thrown: number | null;
     first_pitch_strike: boolean | null;
-  }[];
+  }>(
+    [...clubBatterIds],
+    (chunk) =>
+      supabase
+        .from("plate_appearances")
+        .select(
+          "game_id, batter_id, result, inning, base_state, pitcher_hand, batted_ball_type, pitches_seen, strikes_thrown, first_pitch_strike"
+        )
+        .in("batter_id", chunk)
+        .order("id"),
+    { label: "getTeamPlateAppearancesForCharts" }
+  );
   return rows
     .filter((r) => !isDemoId(r.game_id) && clubBatterIds.has(r.batter_id))
     .map((r) => ({

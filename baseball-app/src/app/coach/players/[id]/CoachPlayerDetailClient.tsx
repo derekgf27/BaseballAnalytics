@@ -3,6 +3,8 @@
 import { Card, CardTitle } from "@/components/ui/Card";
 import { PlayerTagList } from "@/components/ui/PlayerTag";
 import { formatHeight } from "@/lib/height";
+import { computeAgeYears } from "@/lib/age";
+import { teamTodayIsoDate } from "@/lib/teamDate";
 import {
   hasPitchingProfileStats,
   PlayerPitchingProfileSections,
@@ -60,17 +62,8 @@ export function CoachPlayerDetailClient({
   const trendStyle = TREND_STYLES[trend];
   const trendLabel = "Neutral";
 
-  const today = new Date();
-  const age =
-    player.birth_date != null && player.birth_date !== ""
-      ? (() => {
-          const b = parseLocalDate(player.birth_date);
-          let a = today.getFullYear() - b.getFullYear();
-          if (today.getMonth() < b.getMonth() || (today.getMonth() === b.getMonth() && today.getDate() < b.getDate()))
-            a--;
-          return a;
-        })()
-      : null;
+  // Team-time-zone "today" keeps the server render and hydration identical.
+  const age = computeAgeYears(player.birth_date, parseLocalDate(teamTodayIsoDate()));
 
   const formatBirthDate = (d: string) => {
     const date = parseLocalDate(d);

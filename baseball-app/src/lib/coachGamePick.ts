@@ -1,11 +1,9 @@
 import type { Game } from "@/lib/types";
+import { teamTodayIsoDate } from "@/lib/teamDate";
 
+/** Today (`YYYY-MM-DD`) in the team's time zone — same answer on server and client. */
 export function todayIsoDate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return teamTodayIsoDate();
 }
 
 /** Next game on or after today, else most recent past game. */

@@ -1272,9 +1272,14 @@ export function PitchingStatsSheet({
     lockedFinalCountBucket !== undefined ? lockedFinalCountBucket : finalCountBucket;
   const effectiveColumnMode = lockedColumnMode ?? columnMode;
 
+  // Splits disabled → force "overall". Own state is adjusted during render; a controlled
+  // parent is notified from an effect (it cannot be updated while this component renders).
+  if (splitDisabled && !splitControlled && splitViewInternal !== "overall") {
+    setSplitViewInternal("overall");
+  }
   useEffect(() => {
-    if (splitDisabled && splitView !== "overall") setSplitView("overall");
-  }, [splitDisabled, splitView]);
+    if (splitDisabled && splitControlled && splitViewProp !== "overall") onSplitViewChange?.("overall");
+  }, [splitDisabled, splitControlled, splitViewProp, onSplitViewChange]);
 
   const batterBatsMap = useMemo(() => {
     const m = new Map<string, Bats | null | undefined>();
@@ -1311,10 +1316,13 @@ export function PitchingStatsSheet({
         ? "In Discipline mode, Sw% / Whiff% / Foul% / BIP% use pitches thrown at this count state."
         : "Optional. When set, table uses only PAs whose saved final count matches (combines with Runners when both are set).";
 
-  useEffect(() => {
+  // New column set → reset sort (adjust state during render, not in an effect).
+  const [sortColumnMode, setSortColumnMode] = useState(effectiveColumnMode);
+  if (sortColumnMode !== effectiveColumnMode) {
+    setSortColumnMode(effectiveColumnMode);
     setSortKey("name");
     setSortDir("asc");
-  }, [effectiveColumnMode]);
+  }
 
   const groupedFiltersSummary = useMemo(() => {
     const parts: string[] = [];
@@ -1475,22 +1483,7 @@ export function PitchingStatsSheet({
       if (s) out[p.id] = s;
     }
     return out;
-  }, [
-    players,
-    pitchingStatsWithSplits,
-    effectiveSplitView,
-    effectiveVenueFilter,
-    effectiveFinalCountBucket,
-    effectiveRunnersFilter,
-    effectiveColumnMode,
-    pitchTypeCountStateRatesByPitcher,
-    countStateContactByPitcher,
-    pas,
-    pitchEvents,
-    batterBatsMap,
-    starterGameIdsByPlayer,
-    games,
-  ]);
+  }, [players, pitchingStatsWithSplits, effectiveSplitView, effectiveVenueFilter, effectiveFinalCountBucket, effectiveRunnersFilter, effectiveColumnMode, pitchTypeCountStateRatesByPitcher, countStateContactByPitcher, pas, pitchEvents, batterBatsMap, starterGameIdsByPlayer, gameOurSideById]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1513,7 +1506,7 @@ export function PitchingStatsSheet({
       if (diff !== 0) return diff;
       return comparePlayersByLastNameThenFull(a, b);
     });
-  }, [filtered, initialPitchingStats, sortKey, sortDir, displayColumns]);
+  }, [filtered, initialPitchingStats, sortKey, sortDir]);
 
   const teamColumnBest = useMemo(() => {
     const keys = displayColumns.filter((c) => c.key !== "name").map((c) => c.key);

@@ -437,7 +437,6 @@ export function CoachMatchupView({
   const ourSp = ourSpId ? playersById[ourSpId] : undefined;
   const oppSp = oppSpId ? playersById[oppSpId] : undefined;
 
-  const ourLineupIds = overview.ourLineup.map((r) => r.player_id);
   const opponentLineupIds = overview.opponentLineup.map((r) => r.player_id);
   const ourVsHandLabel = vsHandColumnLabel(oppSp?.throws);
   const theirVsHandLabel = vsHandColumnLabel(ourSp?.throws);

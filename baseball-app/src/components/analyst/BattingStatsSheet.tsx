@@ -396,9 +396,14 @@ export function BattingStatsSheet({
     lockedFinalCountBucket !== undefined ? lockedFinalCountBucket : finalCountBucket;
   const effectiveColumnMode = lockedColumnMode ?? columnMode;
 
+  // Splits disabled → force "overall". Own state is adjusted during render; a controlled
+  // parent is notified from an effect (it cannot be updated while this component renders).
+  if (splitDisabled && !splitControlled && splitViewInternal !== "overall") {
+    setSplitViewInternal("overall");
+  }
   useEffect(() => {
-    if (splitDisabled && splitView !== "overall") setSplitView("overall");
-  }, [splitDisabled, splitView]);
+    if (splitDisabled && splitControlled && splitViewProp !== "overall") onSplitViewChange?.("overall");
+  }, [splitDisabled, splitControlled, splitViewProp, onSplitViewChange]);
 
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -438,10 +443,13 @@ export function BattingStatsSheet({
     ? "In Discipline mode, Sw% / Whiff% / Foul% use pitches thrown at this count state."
     : "Optional. When set, table uses only PAs whose saved final count matches (combines with Runners when both are set).";
 
-  useEffect(() => {
+  // New column set → reset sort (adjust state during render, not in an effect).
+  const [sortColumnMode, setSortColumnMode] = useState(effectiveColumnMode);
+  if (sortColumnMode !== effectiveColumnMode) {
+    setSortColumnMode(effectiveColumnMode);
     setSortKey("name");
     setSortDir("asc");
-  }, [effectiveColumnMode]);
+  }
 
   const groupedFiltersSummary = useMemo(() => {
     const parts: string[] = [];
@@ -576,21 +584,7 @@ export function BattingStatsSheet({
       if (s) out[p.id] = s;
     }
     return out;
-  }, [
-    players,
-    battingStatsWithSplits,
-    effectiveSplitView,
-    effectiveVenueFilter,
-    effectiveFinalCountBucket,
-    effectiveRunnersFilter,
-    effectiveColumnMode,
-    pitchCountStateContactByPlayer,
-    pas,
-    pitchEvents,
-    startedGameIdsByPlayer,
-    usesVenueFilter,
-    gameOurSideById,
-  ]);
+  }, [players, battingStatsWithSplits, effectiveSplitView, effectiveVenueFilter, effectiveFinalCountBucket, effectiveRunnersFilter, pitchCountStateContactByPlayer, pas, pitchEvents, startedGameIdsByPlayer, usesVenueFilter, gameOurSideById, countStateMode]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -630,16 +624,7 @@ export function BattingStatsSheet({
       if (diff !== 0) return diff;
       return comparePlayersByLastNameThenFull(a, b);
     });
-  }, [
-    filtered,
-    initialBattingStats,
-    battingStatsWithSplits,
-    sortKey,
-    sortDir,
-    displayColumns,
-    effectiveSplitView,
-    sampleUsesFilteredLine,
-  ]);
+  }, [filtered, initialBattingStats, battingStatsWithSplits, sortKey, sortDir, effectiveSplitView, sampleUsesFilteredLine]);
 
   /** Per-column max among visible rows (filtered) — ties all get bold+italic. */
   const teamColumnMax = useMemo(() => {

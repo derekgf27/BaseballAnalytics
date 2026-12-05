@@ -21,9 +21,12 @@ export function CoachCurrentGameBar({
 }) {
   const [pas, setPas] = useState<PlateAppearance[]>(initialPas);
 
-  useEffect(() => {
+  // New server data (or another game) replaces polled data — adjusted during render, not in an effect.
+  const [prevSource, setPrevSource] = useState({ gameId: game.id, initialPas });
+  if (prevSource.gameId !== game.id || prevSource.initialPas !== initialPas) {
+    setPrevSource({ gameId: game.id, initialPas });
     setPas(initialPas);
-  }, [game.id, initialPas]);
+  }
 
   useEffect(() => {
     let cancelled = false;

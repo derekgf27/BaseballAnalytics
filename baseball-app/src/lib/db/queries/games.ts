@@ -1,14 +1,17 @@
 import { isDemoId } from "../mockData";
 import type { Game, LineupSide } from "@/lib/types";
 import { GAME_COLUMNS } from "./columns";
+import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
 import { getSupabase } from "./client";
 import { insertGameLineup, getSavedLineupWithSlots } from "./lineups";
 
 export async function getGames(): Promise<Game[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data } = await supabase.from("games").select(GAME_COLUMNS).order("date", { ascending: false });
-  return (data ?? []) as Game[];
+  return fetchAllRows<Game>(
+    () => supabase.from("games").select(GAME_COLUMNS).order("date", { ascending: false }).order("id"),
+    { label: "getGames" }
+  );
 }
 
 /** Coach dashboard: prefer the game row most recently created (matches “just added this game”). */
@@ -16,11 +19,10 @@ export async function getGames(): Promise<Game[]> {
 export async function getGamesForCoachDashboard(): Promise<Game[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data } = await supabase
-    .from("games")
-    .select(GAME_COLUMNS)
-    .order("created_at", { ascending: false });
-  return (data ?? []) as Game[];
+  return fetchAllRows<Game>(
+    () => supabase.from("games").select(GAME_COLUMNS).order("created_at", { ascending: false }).order("id"),
+    { label: "getGamesForCoachDashboard" }
+  );
 }
 
 /** Fetch only the games referenced by id (avoids loading full games table). */
@@ -29,8 +31,11 @@ export async function getGamesByIds(ids: string[]): Promise<Game[]> {
   if (!supabase || ids.length === 0) return [];
   const clean = [...new Set(ids.filter((id) => !isDemoId(id)))];
   if (clean.length === 0) return [];
-  const { data } = await supabase.from("games").select(GAME_COLUMNS).in("id", clean);
-  return (data ?? []) as Game[];
+  return fetchAllRowsByIds<Game>(
+    clean,
+    (chunk) => supabase.from("games").select(GAME_COLUMNS).in("id", chunk).order("id"),
+    { label: "getGamesByIds" }
+  );
 }
 
 export async function getGame(id: string): Promise<Game | null> {

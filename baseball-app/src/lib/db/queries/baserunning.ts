@@ -1,6 +1,7 @@
 import { getSupabase } from "./client";
 import { isDemoId } from "../mockData";
 import { BASERUNNING_EVENT_COLUMNS } from "./columns";
+import { fetchAllRowsByIds } from "./paginate";
 import type { BaserunningEvent, BaserunningEventInsert } from "@/lib/types";
 
 export async function getBaserunningTotalsForPlayerIds(
@@ -8,16 +9,17 @@ export async function getBaserunningTotalsForPlayerIds(
 ): Promise<Record<string, { sb: number; cs: number }>> {
   const supabase = await getSupabase();
   if (!supabase || playerIds.length === 0) return {};
-  const { data } = await supabase
-    .from("baserunning_events")
-    .select("runner_id, event_type")
-    .in("runner_id", playerIds);
+  const data = await fetchAllRowsByIds<{ runner_id: string; event_type: string }>(
+    playerIds.filter((id) => !isDemoId(id)),
+    (chunk) =>
+      supabase.from("baserunning_events").select("runner_id, event_type").in("runner_id", chunk).order("id"),
+    { label: "getBaserunningTotalsForPlayerIds" }
+  );
   const map: Record<string, { sb: number; cs: number }> = {};
   for (const id of playerIds) {
     if (!isDemoId(id)) map[id] = { sb: 0, cs: 0 };
   }
-  for (const row of data ?? []) {
-    const r = row as { runner_id: string; event_type: string };
+  for (const r of data) {
     const m = map[r.runner_id];
     if (!m) continue;
     if (r.event_type === "sb") m.sb++;
@@ -112,8 +114,12 @@ export async function getBaserunningEventsForGames(gameIds: string[]): Promise<B
   if (!supabase || gameIds.length === 0) return [];
   const clean = gameIds.filter((id) => !isDemoId(id));
   if (clean.length === 0) return [];
-  const { data } = await supabase.from("baserunning_events").select(BASERUNNING_EVENT_COLUMNS).in("game_id", clean);
-  const rows = (data ?? []) as BaserunningEvent[];
+  const rows = await fetchAllRowsByIds<BaserunningEvent>(
+    clean,
+    (chunk) =>
+      supabase.from("baserunning_events").select(BASERUNNING_EVENT_COLUMNS).in("game_id", chunk).order("id"),
+    { label: "getBaserunningEventsForGames" }
+  );
   return rows.sort((a, b) => {
     if (a.game_id !== b.game_id) return a.game_id.localeCompare(b.game_id);
     return String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));

@@ -12,11 +12,83 @@ import { buildPitchingStatsForVenue, gameOurSideByIdFromGames } from "@/lib/comp
 import { isGameFinalized } from "@/lib/gameRecord";
 import { isDemoId } from "../../mockData";
 import type { Bats, Game, PitchingRateLine, PitchingStats, PitchingStatsWithSplits, PitchingRunnerSituationSplit, PlateAppearance } from "@/lib/types";
-import { GAME_COLUMNS, PLATE_APPEARANCE_COLUMNS } from "../columns";
+import { GAME_COLUMNS } from "../columns";
 import { getSupabase, fetchFieldingErrorCountsForPlayers } from "../client";
 import { getPitchEventsForPaIds } from "../pitchEvents";
-import { getPlateAppearancesByGame } from "../plateAppearances";
+import {
+  getPlateAppearancesByGame,
+  getPlateAppearancesByPitcher,
+  getPlateAppearancesByPitchers,
+  getPlateAppearancesForGames,
+} from "../plateAppearances";
+import { fetchAllRows, fetchAllRowsByIds } from "../paginate";
 import type { PitcherOfficialTotals } from "../types";
+
+type Supabase = NonNullable<Awaited<ReturnType<typeof getSupabase>>>;
+
+/** Batter handedness for platoon splits. */
+async function fetchBatterBats(supabase: Supabase, batterIds: Iterable<string>): Promise<Map<string, Bats | null>> {
+  const rows = await fetchAllRowsByIds<{ id: string; bats: string | null }>(
+    [...batterIds],
+    (chunk) => supabase.from("players").select("id, bats").in("id", chunk).order("id"),
+    { label: "fetchBatterBats" }
+  );
+  return new Map(rows.map((r) => [r.id, (r.bats as Bats | null) ?? null]));
+}
+
+/** Finalized games where `column` (W / L / SV pitcher) is one of `pitcherIds`. */
+async function fetchFinalizedDecisionGames(
+  supabase: Supabase,
+  column: "save_pitcher_id" | "winning_pitcher_id" | "losing_pitcher_id",
+  pitcherIds: string[]
+): Promise<{ id: string; pitcher_id: string | null }[]> {
+  const rows = await fetchAllRowsByIds<Record<string, string | null>>(
+    pitcherIds,
+    (chunk) =>
+      supabase
+        .from("games")
+        .select(`id, ${column}`)
+        .in(column, chunk)
+        .not("final_score_home", "is", null)
+        .not("final_score_away", "is", null)
+        .order("id"),
+    { label: `fetchFinalizedDecisionGames(${column})` }
+  );
+  return rows.map((r) => ({ id: r.id as string, pitcher_id: r[column] ?? null }));
+}
+
+/** Count decisions per pitcher, optionally skipping one game. */
+function countDecisions(
+  rows: { id: string; pitcher_id: string | null }[],
+  pitcherIds: string[],
+  excludeGid: string | null
+): Map<string, number> {
+  const out = new Map<string, number>(pitcherIds.map((id) => [id, 0]));
+  for (const r of rows) {
+    if (excludeGid && r.id === excludeGid) continue;
+    if (!r.pitcher_id) continue;
+    out.set(r.pitcher_id, (out.get(r.pitcher_id) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** Games each pitcher was the listed home or away starter. */
+async function fetchStarterGames(supabase: Supabase, pitcherIds: string[]): Promise<Map<string, Set<string>>> {
+  const [home, away] = await Promise.all(
+    (["starting_pitcher_home_id", "starting_pitcher_away_id"] as const).map((column) =>
+      fetchAllRowsByIds<Record<string, string | null>>(
+        pitcherIds,
+        (chunk) => supabase.from("games").select(`id, ${column}`).in(column, chunk).order("id"),
+        { label: `fetchStarterGames(${column})` }
+      ).then((rows) => rows.map((r) => ({ id: r.id as string, pitcher_id: r[column] ?? null })))
+    )
+  );
+  const starterGames = new Map<string, Set<string>>(pitcherIds.map((id) => [id, new Set<string>()]));
+  for (const r of [...home, ...away]) {
+    if (r.pitcher_id) starterGames.get(r.pitcher_id)?.add(r.id);
+  }
+  return starterGames;
+}
 
 export async function getPitcherOfficialTotalsForPlayers(
   playerIds: string[],
@@ -36,21 +108,23 @@ export async function getPitcherOfficialTotalsForPlayers(
   const supabase = await getSupabase();
   if (!supabase || clean.length === 0) return out;
 
-  let q = supabase
-    .from("games")
-    .select("id, date, winning_pitcher_id, losing_pitcher_id, save_pitcher_id, final_score_home, final_score_away")
-    .not("final_score_home", "is", null)
-    .not("final_score_away", "is", null);
-
   const y = options?.calendarYear;
-  if (y != null && Number.isFinite(y)) {
-    q = q.gte("date", `${y}-01-01`).lte("date", `${y}-12-31`);
-  }
+  const data = await fetchAllRows<Game>(
+    () => {
+      let q = supabase
+        .from("games")
+        .select("id, date, winning_pitcher_id, losing_pitcher_id, save_pitcher_id, final_score_home, final_score_away")
+        .not("final_score_home", "is", null)
+        .not("final_score_away", "is", null);
+      if (y != null && Number.isFinite(y)) {
+        q = q.gte("date", `${y}-01-01`).lte("date", `${y}-12-31`);
+      }
+      return q.order("id");
+    },
+    { throwOnError: true }
+  );
 
-  const { data, error } = await q;
-  if (error) throw new Error(error.message);
-
-  for (const row of data ?? []) {
+  for (const row of data) {
     const g = row as Game;
     if (isDemoId(g.id)) continue;
     const wId = g.winning_pitcher_id?.trim() || null;
@@ -77,11 +151,22 @@ export async function getPitchingStatsForPlayers(
 
   const excludeGid = options?.excludeGameId?.trim() || null;
 
-  const { data: pasRows } = await supabase.from("plate_appearances").select(PLATE_APPEARANCE_COLUMNS).in("pitcher_id", clean);
+  // Phase 1 — everything that depends only on the pitcher ids.
+  const [pasRows, starterGames, saveRows, winRows, lossRows, eCountsPitch] = await Promise.all([
+    getPlateAppearancesByPitchers(clean),
+    fetchStarterGames(supabase, clean),
+    fetchFinalizedDecisionGames(supabase, "save_pitcher_id", clean),
+    fetchFinalizedDecisionGames(supabase, "winning_pitcher_id", clean),
+    fetchFinalizedDecisionGames(supabase, "losing_pitcher_id", clean),
+    fetchFieldingErrorCountsForPlayers(supabase, clean),
+  ]);
+  const officialSavesByPlayer = countDecisions(saveRows, clean, excludeGid);
+  const officialWinsByPlayer = countDecisions(winRows, clean, excludeGid);
+  const officialLossesByPlayer = countDecisions(lossRows, clean, excludeGid);
+
   const byPitcher = new Map<string, PlateAppearance[]>();
   const batterIds = new Set<string>();
-  for (const pa of pasRows ?? []) {
-    const p = pa as PlateAppearance;
+  for (const p of pasRows) {
     if (!p.pitcher_id) continue;
     if (excludeGid && p.game_id === excludeGid) continue;
     const list = byPitcher.get(p.pitcher_id) ?? [];
@@ -91,119 +176,32 @@ export async function getPitchingStatsForPlayers(
   }
 
   const gameIds = [
-    ...new Set(
-      (pasRows ?? [])
-        .map((row) => (row as PlateAppearance).game_id)
-        .filter((gid): gid is string => typeof gid === "string" && gid.length > 0)
-    ),
+    ...new Set(pasRows.map((p) => p.game_id).filter((gid): gid is string => typeof gid === "string" && gid.length > 0)),
   ];
-  let allPasForGames: PlateAppearance[] = (pasRows ?? []) as PlateAppearance[];
-  if (gameIds.length > 0) {
-    const { data: gamePas } = await supabase.from("plate_appearances").select(PLATE_APPEARANCE_COLUMNS).in("game_id", gameIds);
-    allPasForGames = (gamePas ?? []) as PlateAppearance[];
-  }
-  if (excludeGid) {
-    allPasForGames = allPasForGames.filter((p) => p.game_id !== excludeGid);
-  }
+  const paPitchIds = pasRows.map((p) => p.id).filter(Boolean) as string[];
 
-  const batterBatsById = new Map<string, Bats | null>();
-  if (batterIds.size > 0) {
-    const { data: batterRows } = await supabase.from("players").select("id, bats").in("id", [...batterIds]);
-    for (const row of batterRows ?? []) {
-      const r = row as { id: string; bats: string | null };
-      batterBatsById.set(r.id, (r.bats as Bats | null) ?? null);
-    }
-  }
-
-  const [homeStarters, awayStarters] = await Promise.all([
-    supabase.from("games").select("id, starting_pitcher_home_id").in("starting_pitcher_home_id", clean),
-    supabase.from("games").select("id, starting_pitcher_away_id").in("starting_pitcher_away_id", clean),
+  // Phase 2 — everything that depends on the PAs.
+  const [gamePas, batterBatsById, pitchEventsPitching, gameSideRows] = await Promise.all([
+    gameIds.length > 0 ? getPlateAppearancesForGames(gameIds) : Promise.resolve(pasRows),
+    fetchBatterBats(supabase, batterIds),
+    paPitchIds.length > 0 ? getPitchEventsForPaIds(paPitchIds) : Promise.resolve([]),
+    fetchAllRowsByIds<Game>(
+      gameIds,
+      (chunk) =>
+        supabase
+          .from("games")
+          .select("id, our_side, winning_pitcher_id, losing_pitcher_id, save_pitcher_id, final_score_home, final_score_away")
+          .in("id", chunk)
+          .order("id"),
+      { label: "pitching venue games" }
+    ),
   ]);
-
-  const starterGames = new Map<string, Set<string>>();
-  for (const id of clean) starterGames.set(id, new Set<string>());
-  for (const row of homeStarters.data ?? []) {
-    const r = row as { id: string; starting_pitcher_home_id: string | null };
-    if (r.starting_pitcher_home_id) {
-      starterGames.get(r.starting_pitcher_home_id)?.add(r.id);
-    }
-  }
-  for (const row of awayStarters.data ?? []) {
-    const r = row as { id: string; starting_pitcher_away_id: string | null };
-    if (r.starting_pitcher_away_id) {
-      starterGames.get(r.starting_pitcher_away_id)?.add(r.id);
-    }
-  }
-
-  const { data: savePitcherRows } = await supabase
-    .from("games")
-    .select("id, save_pitcher_id")
-    .in("save_pitcher_id", clean)
-    .not("final_score_home", "is", null)
-    .not("final_score_away", "is", null);
-  const officialSavesByPlayer = new Map<string, number>();
-  for (const id of clean) officialSavesByPlayer.set(id, 0);
-  for (const row of savePitcherRows ?? []) {
-    const r = row as { id: string; save_pitcher_id: string | null };
-    if (excludeGid && r.id === excludeGid) continue;
-    const pid = r.save_pitcher_id;
-    if (!pid) continue;
-    officialSavesByPlayer.set(pid, (officialSavesByPlayer.get(pid) ?? 0) + 1);
-  }
-
-  const { data: winPitcherRows } = await supabase
-    .from("games")
-    .select("id, winning_pitcher_id")
-    .in("winning_pitcher_id", clean)
-    .not("final_score_home", "is", null)
-    .not("final_score_away", "is", null);
-  const officialWinsByPlayer = new Map<string, number>();
-  for (const id of clean) officialWinsByPlayer.set(id, 0);
-  for (const row of winPitcherRows ?? []) {
-    const r = row as { id: string; winning_pitcher_id: string | null };
-    if (excludeGid && r.id === excludeGid) continue;
-    const pid = r.winning_pitcher_id;
-    if (!pid) continue;
-    officialWinsByPlayer.set(pid, (officialWinsByPlayer.get(pid) ?? 0) + 1);
-  }
-
-  const { data: lossPitcherRows } = await supabase
-    .from("games")
-    .select("id, losing_pitcher_id")
-    .in("losing_pitcher_id", clean)
-    .not("final_score_home", "is", null)
-    .not("final_score_away", "is", null);
-  const officialLossesByPlayer = new Map<string, number>();
-  for (const id of clean) officialLossesByPlayer.set(id, 0);
-  for (const row of lossPitcherRows ?? []) {
-    const r = row as { id: string; losing_pitcher_id: string | null };
-    if (excludeGid && r.id === excludeGid) continue;
-    const pid = r.losing_pitcher_id;
-    if (!pid) continue;
-    officialLossesByPlayer.set(pid, (officialLossesByPlayer.get(pid) ?? 0) + 1);
-  }
+  const allPasForGames = excludeGid ? gamePas.filter((p) => p.game_id !== excludeGid) : gamePas;
+  const eventsByPaIdPitching = groupPitchEventsByPaId(pitchEventsPitching);
+  const gameOurSideById = gameOurSideByIdFromGames(gameSideRows);
+  const gamesForVenueDecisions = gameSideRows;
 
   const result: Record<string, PitchingStatsWithSplits> = {};
-  const paPitchIds = (pasRows ?? [])
-    .map((row) => (row as PlateAppearance).id)
-    .filter(Boolean) as string[];
-  const pitchEventsPitching =
-    paPitchIds.length > 0 ? await getPitchEventsForPaIds(paPitchIds) : [];
-  const eventsByPaIdPitching = groupPitchEventsByPaId(pitchEventsPitching);
-  const eCountsPitch = await fetchFieldingErrorCountsForPlayers(supabase, clean);
-
-  const { data: gameSideRows } =
-    gameIds.length > 0
-      ? await supabase
-          .from("games")
-          .select(
-            "id, our_side, winning_pitcher_id, losing_pitcher_id, save_pitcher_id, final_score_home, final_score_away"
-          )
-          .in("id", gameIds)
-      : { data: [] };
-  const gameOurSideById = gameOurSideByIdFromGames((gameSideRows ?? []) as Pick<Game, "id" | "our_side">[]);
-  const gamesForVenueDecisions = (gameSideRows ?? []) as Game[];
-
   for (const playerId of clean) {
     const pas = byPitcher.get(playerId) ?? [];
     const starters = starterGames.get(playerId) ?? new Set<string>();
@@ -286,28 +284,31 @@ export async function getPitchingStatsForPitcherVsOurClub(
   const supabase = await getSupabase();
   if (!supabase || !pitcherId || isDemoId(pitcherId)) return null;
 
-  const { data: pasRows } = await supabase
-    .from("plate_appearances")
-    .select(PLATE_APPEARANCE_COLUMNS)
-    .eq("pitcher_id", pitcherId);
-  const allPitcherPas = (pasRows ?? []) as PlateAppearance[];
+  const allPitcherPas = await getPlateAppearancesByPitcher(pitcherId);
   if (allPitcherPas.length === 0) return null;
 
   const gameIds = [...new Set(allPitcherPas.map((p) => p.game_id).filter(Boolean))] as string[];
-  const [gamesRes, lineupRes] = await Promise.all([
-    supabase.from("games").select("id, our_side").in("id", gameIds),
-    supabase.from("game_lineups").select("game_id, player_id, side").in("game_id", gameIds),
+  const [gamesRows, lineupRows] = await Promise.all([
+    fetchAllRowsByIds<Pick<Game, "id" | "our_side">>(
+      gameIds,
+      (chunk) => supabase.from("games").select("id, our_side").in("id", chunk).order("id"),
+      { label: "vsOurClub games" }
+    ),
+    fetchAllRowsByIds<{ game_id: string; player_id: string; side: string }>(
+      gameIds,
+      (chunk) => supabase.from("game_lineups").select("game_id, player_id, side").in("game_id", chunk).order("id"),
+      { label: "vsOurClub lineups" }
+    ),
   ]);
 
   const gameOurSide = new Map<string, "home" | "away">();
-  for (const row of gamesRes.data ?? []) {
+  for (const row of gamesRows) {
     const g = row as Game;
     gameOurSide.set(g.id, g.our_side);
   }
 
   const ourBattersByGame = new Map<string, Set<string>>();
-  for (const row of lineupRes.data ?? []) {
-    const r = row as { game_id: string; player_id: string; side: string };
+  for (const r of lineupRows) {
     const ourSide = gameOurSide.get(r.game_id);
     if (!ourSide || r.side !== ourSide) continue;
     const set = ourBattersByGame.get(r.game_id) ?? new Set<string>();
@@ -319,66 +320,44 @@ export async function getPitchingStatsForPitcherVsOurClub(
   if (filteredPas.length === 0) return null;
 
   const filteredGameIds = [...new Set(filteredPas.map((p) => p.game_id))];
-  const { data: gamePas } = await supabase.from("plate_appearances").select(PLATE_APPEARANCE_COLUMNS).in("game_id", filteredGameIds);
-  const allPasForGames = (gamePas ?? []) as PlateAppearance[];
-
   const batterIds = new Set<string>();
   for (const pa of filteredPas) {
     if (pa.batter_id) batterIds.add(pa.batter_id);
   }
-  const batterBatsById = new Map<string, Bats | null>();
-  if (batterIds.size > 0) {
-    const { data: batterRows } = await supabase.from("players").select("id, bats").in("id", [...batterIds]);
-    for (const row of batterRows ?? []) {
-      const r = row as { id: string; bats: string | null };
-      batterBatsById.set(r.id, (r.bats as Bats | null) ?? null);
-    }
-  }
-
-  const [homeStarters, awayStarters] = await Promise.all([
-    supabase.from("games").select("id").eq("starting_pitcher_home_id", pitcherId),
-    supabase.from("games").select("id").eq("starting_pitcher_away_id", pitcherId),
-  ]);
-  const starterGameIds = new Set<string>();
-  for (const row of homeStarters.data ?? []) {
-    starterGameIds.add((row as { id: string }).id);
-  }
-  for (const row of awayStarters.data ?? []) {
-    starterGameIds.add((row as { id: string }).id);
-  }
-  const fgSet = new Set(filteredGameIds);
-  const startersForSample = new Set([...starterGameIds].filter((id) => fgSet.has(id)));
-
   const paPitchIds = filteredPas.map((p) => p.id).filter(Boolean) as string[];
-  const pitchEventsPitching =
-    paPitchIds.length > 0 ? await getPitchEventsForPaIds(paPitchIds) : [];
+
+  // Independent reads — run together.
+  const [allPasForGames, batterBatsById, starterGames, pitchEventsPitching, decisionRowsVsOur, eCountsPitch] =
+    await Promise.all([
+      getPlateAppearancesForGames(filteredGameIds),
+      fetchBatterBats(supabase, batterIds),
+      fetchStarterGames(supabase, [pitcherId]),
+      paPitchIds.length > 0 ? getPitchEventsForPaIds(paPitchIds) : Promise.resolve([]),
+      fetchAllRowsByIds<Game>(
+        filteredGameIds,
+        (chunk) =>
+          supabase
+            .from("games")
+            .select("id, save_pitcher_id, winning_pitcher_id, losing_pitcher_id, final_score_home, final_score_away")
+            .in("id", chunk)
+            .order("id"),
+        { label: "vsOurClub decisions" }
+      ),
+      fetchFieldingErrorCountsForPlayers(supabase, [pitcherId]),
+    ]);
+
+  const fgSet = new Set(filteredGameIds);
+  const startersForSample = new Set([...(starterGames.get(pitcherId) ?? [])].filter((id) => fgSet.has(id)));
   const eventsByPaIdPitching = groupPitchEventsByPaId(pitchEventsPitching);
 
-  const { data: saveRowsVsOur } = await supabase
-    .from("games")
-    .select("id, save_pitcher_id, final_score_home, final_score_away")
-    .in("id", filteredGameIds)
-    .eq("save_pitcher_id", pitcherId);
   let savesVsOur = 0;
-  for (const row of saveRowsVsOur ?? []) {
-    const g = row as Game;
-    const fh = g.final_score_home;
-    const fa = g.final_score_away;
-    if (fh == null || fa == null || Number.isNaN(Number(fh)) || Number.isNaN(Number(fa))) continue;
-    savesVsOur += 1;
-  }
-
-  const { data: decisionRowsVsOur } = await supabase
-    .from("games")
-    .select("id, winning_pitcher_id, losing_pitcher_id, final_score_home, final_score_away")
-    .in("id", filteredGameIds);
   let winsVsOur = 0;
   let lossesVsOur = 0;
-  for (const row of decisionRowsVsOur ?? []) {
-    const g = row as Game;
+  for (const g of decisionRowsVsOur) {
     const fh = g.final_score_home;
     const fa = g.final_score_away;
     if (fh == null || fa == null || Number.isNaN(Number(fh)) || Number.isNaN(Number(fa))) continue;
+    if (g.save_pitcher_id === pitcherId) savesVsOur += 1;
     if (g.winning_pitcher_id === pitcherId) winsVsOur += 1;
     if (g.losing_pitcher_id === pitcherId) lossesVsOur += 1;
   }
@@ -396,7 +375,6 @@ export async function getPitchingStatsForPitcherVsOurClub(
     }
   );
   if (!withSplits) return null;
-  const eCountsPitch = await fetchFieldingErrorCountsForPlayers(supabase, [pitcherId]);
   const eN = eCountsPitch[pitcherId] ?? 0;
   withSplits.overall.e = eN;
   return withSplits.overall;
@@ -415,18 +393,24 @@ export async function getPitcherLastOutingBefore(
   const supabase = await getSupabase();
   if (!supabase || !pitcherId?.trim() || isDemoId(pitcherId)) return null;
 
-  const { data: rows } = await supabase.from("plate_appearances").select("game_id").eq("pitcher_id", pitcherId);
+  const rows = await fetchAllRows<{ game_id: string }>(
+    () => supabase.from("plate_appearances").select("game_id").eq("pitcher_id", pitcherId).order("id"),
+    { label: "getPitcherLastOutingBefore PAs" }
+  );
   const gameIds = [
     ...new Set(
-      (rows ?? [])
-        .map((r) => (r as { game_id: string }).game_id)
+      rows
+        .map((r) => r.game_id)
         .filter((id): id is string => typeof id === "string" && id.length > 0 && !isDemoId(id))
     ),
   ];
   if (gameIds.length === 0) return null;
 
-  const { data: gameRows } = await supabase.from("games").select(GAME_COLUMNS).in("id", gameIds);
-  let candidates = (gameRows ?? []) as Game[];
+  let candidates = await fetchAllRowsByIds<Game>(
+    gameIds,
+    (chunk) => supabase.from("games").select(GAME_COLUMNS).in("id", chunk).order("id"),
+    { label: "getPitcherLastOutingBefore games" }
+  );
   candidates = candidates.filter(
     (g) =>
       !isDemoId(g.id) &&
@@ -442,20 +426,15 @@ export async function getPitcherLastOutingBefore(
   if (pasP.length === 0) return null;
 
   const batterIds = [...new Set(pasP.map((p) => p.batter_id).filter(Boolean))];
-  const batterBatsById = new Map<string, Bats | null>();
-  if (batterIds.length > 0) {
-    const { data: batterRows } = await supabase.from("players").select("id, bats").in("id", batterIds);
-    for (const row of batterRows ?? []) {
-      const r = row as { id: string; bats: string | null };
-      batterBatsById.set(r.id, (r.bats as Bats | null) ?? null);
-    }
-  }
+  const paIds = pasP.map((p) => p.id).filter(Boolean) as string[];
+  const [batterBatsById, pitchEvents] = await Promise.all([
+    fetchBatterBats(supabase, batterIds),
+    paIds.length > 0 ? getPitchEventsForPaIds(paIds) : Promise.resolve([]),
+  ]);
 
   const started = new Set<string>();
   if (g.starting_pitcher_home_id === pitcherId || g.starting_pitcher_away_id === pitcherId) started.add(g.id);
 
-  const paIds = pasP.map((p) => p.id).filter(Boolean) as string[];
-  const pitchEvents = paIds.length > 0 ? await getPitchEventsForPaIds(paIds) : [];
   const eventsByPaId = groupPitchEventsByPaId(pitchEvents);
 
   const fin = isGameFinalized(g);
@@ -480,40 +459,30 @@ export async function getTeamPitchingStats(
   const ids = playerIds.filter((id) => !isDemoId(id));
   if (ids.length === 0) return null;
 
-  const { data } = await supabase
-    .from("plate_appearances")
-    .select(PLATE_APPEARANCE_COLUMNS)
-    .in("pitcher_id", ids);
-  const pas = (data ?? []) as PlateAppearance[];
+  const [pas, teamSaveGames, eTeamPitch] = await Promise.all([
+    getPlateAppearancesByPitchers(ids),
+    fetchAllRowsByIds<{ id: string }>(
+      ids,
+      (chunk) => supabase.from("games").select("id").in("save_pitcher_id", chunk).order("id"),
+      { label: "team saves" }
+    ),
+    fetchFieldingErrorCountsForPlayers(supabase, ids),
+  ]);
   if (pas.length === 0) return null;
 
   const gameIds = [...new Set(pas.map((p) => p.game_id).filter((g): g is string => Boolean(g)))];
-  let allPasForGames: PlateAppearance[] = pas;
-  if (gameIds.length > 0) {
-    const { data: gamePas } = await supabase.from("plate_appearances").select(PLATE_APPEARANCE_COLUMNS).in("game_id", gameIds);
-    allPasForGames = (gamePas ?? []) as PlateAppearance[];
-  }
-
   const batterIds = new Set<string>();
   for (const pa of pas) {
     if (pa.batter_id) batterIds.add(pa.batter_id);
   }
-  const batterBatsById = new Map<string, Bats | null>();
-  if (batterIds.size > 0) {
-    const { data: batterRows } = await supabase.from("players").select("id, bats").in("id", [...batterIds]);
-    for (const row of batterRows ?? []) {
-      const r = row as { id: string; bats: string | null };
-      batterBatsById.set(r.id, (r.bats as Bats | null) ?? null);
-    }
-  }
-
   const paTeamPitchIds = pas.map((p) => p.id).filter(Boolean) as string[];
-  const pitchEventsTeam =
-    paTeamPitchIds.length > 0 ? await getPitchEventsForPaIds(paTeamPitchIds) : [];
+  const [allPasForGames, batterBatsById, pitchEventsTeam] = await Promise.all([
+    gameIds.length > 0 ? getPlateAppearancesForGames(gameIds) : Promise.resolve(pas),
+    fetchBatterBats(supabase, batterIds),
+    paTeamPitchIds.length > 0 ? getPitchEventsForPaIds(paTeamPitchIds) : Promise.resolve([]),
+  ]);
   const eventsByPaIdTeam = groupPitchEventsByPaId(pitchEventsTeam);
-
-  const { data: teamSaveGames } = await supabase.from("games").select("id").in("save_pitcher_id", ids);
-  const teamOfficialSaves = (teamSaveGames ?? []).length;
+  const teamOfficialSaves = teamSaveGames.length;
 
   const merged = pitchingStatsFromPAs(pas, new Set(), batterBatsById, eventsByPaIdTeam, {
     pitcherIdForRunCharge: null,
@@ -521,7 +490,6 @@ export async function getTeamPitchingStats(
   });
   if (!merged?.overall) return null;
 
-  const eTeamPitch = await fetchFieldingErrorCountsForPlayers(supabase, ids);
   const teamE = ids.reduce((s, id) => s + (eTeamPitch[id] ?? 0), 0);
 
   const pitchesTotal = pas.reduce((sum, p) => {

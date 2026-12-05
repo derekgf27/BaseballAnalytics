@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 type GroupedStatsFiltersPanelProps = {
   children: ReactNode;
@@ -12,9 +12,12 @@ type GroupedStatsFiltersPanelProps = {
 export function GroupedStatsFiltersPanel({ children, activeSummary }: GroupedStatsFiltersPanelProps) {
   const [open, setOpen] = useState(() => Boolean(activeSummary));
 
-  useEffect(() => {
+  // Auto-open when a filter becomes active (adjust state during render, not in an effect).
+  const [prevSummary, setPrevSummary] = useState(activeSummary);
+  if (activeSummary !== prevSummary) {
+    setPrevSummary(activeSummary);
     if (activeSummary) setOpen(true);
-  }, [activeSummary]);
+  }
 
   return (
     <details

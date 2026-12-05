@@ -1755,7 +1755,7 @@ export function PitchingPitchMixSupplement({
   }, [pas]);
   const teamStripDistribution = useMemo(
     () => pitchTypeDistributionFromPitchLog(pas, eventsByPaIdForDistribution),
-    [pas, eventsByPaId]
+    [pas, eventsByPaIdForDistribution]
   );
 
   if (!highlight || pas.length === 0) return null;

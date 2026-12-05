@@ -6,6 +6,7 @@ import {
 } from "@/lib/sprayChartFilters";
 import type { Game } from "@/lib/types";
 import type { HitDirection } from "@/lib/types";
+import { shiftIsoDate, teamTodayIsoDate } from "@/lib/teamDate";
 import type {
   ChartPaRow,
   ChartUrlFilters,
@@ -79,17 +80,18 @@ export function inInningBucket(inning: number | null, bucket: InningBucketKey): 
   return inning >= 7;
 }
 
-export function cutoffForRange(range: DateRangeKey): Date | null {
+/**
+ * Earliest included game date (`YYYY-MM-DD`): the last 7 / 30 calendar days including
+ * today, in the team's time zone. Compared as plain dates (game dates have no time zone).
+ */
+export function cutoffForRange(range: DateRangeKey): string | null {
   if (range === "season") return null;
-  const now = new Date();
-  now.setDate(now.getDate() - (range === "last7" ? 7 : 30));
-  return now;
+  return shiftIsoDate(teamTodayIsoDate(), range === "last7" ? -6 : -29);
 }
 
-export function gamePassesDate(game: Game, cutoff: Date | null): boolean {
+export function gamePassesDate(game: Game, cutoff: string | null): boolean {
   if (cutoff == null || !game.date) return true;
-  const d = new Date(game.date);
-  return !Number.isNaN(d.getTime()) && d >= cutoff;
+  return game.date.slice(0, 10) >= cutoff;
 }
 
 export function gamePassesOpp(game: Game, opp: string): boolean {

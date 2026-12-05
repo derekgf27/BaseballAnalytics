@@ -4,25 +4,28 @@ import { getPlayerPrimaryPosition } from "@/lib/playerRoster";
 import { isClubRosterPlayer, isPitcherPlayer, opponentNameKey } from "@/lib/opponentUtils";
 import { isDemoId } from "../mockData";
 import type { Game, PlateAppearance, Player, PlayerDeletionPreview } from "@/lib/types";
-import { PLATE_APPEARANCE_COLUMNS, PLAYER_COLUMNS } from "./columns";
+import { PLAYER_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
+import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
+import { getPlateAppearancesByBatters } from "./plateAppearances";
 import { getBattingStatsForPlayers } from "./stats/batting";
 
 export async function getPlayers(): Promise<Player[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data } = await supabase.from("players").select(PLAYER_COLUMNS).order("name");
-  return (data ?? []) as Player[];
+  return fetchAllRows<Player>(() => supabase.from("players").select(PLAYER_COLUMNS).order("name").order("id"), {
+    label: "getPlayers",
+  });
 }
 
 export async function getPlayersByIds(ids: string[]): Promise<Player[]> {
   const supabase = await getSupabase();
   if (!supabase || ids.length === 0) return [];
-  const { data } = await supabase
-    .from("players")
-    .select(PLAYER_COLUMNS)
-    .in("id", ids);
-  return (data ?? []) as Player[];
+  return fetchAllRowsByIds<Player>(
+    ids,
+    (chunk) => supabase.from("players").select(PLAYER_COLUMNS).in("id", chunk).order("id"),
+    { label: "getPlayersByIds" }
+  );
 }
 
 /**
@@ -34,10 +37,10 @@ export async function getPlayersForGame(
 ): Promise<Player[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const { data } = await supabase.from("players").select(PLAYER_COLUMNS).order("name");
+  const data = await getPlayers();
   const awayKey = opponentNameKey(game.away_team);
   const homeKey = opponentNameKey(game.home_team);
-  return ((data ?? []) as Player[]).filter((p) => {
+  return data.filter((p) => {
     if (isClubRosterPlayer(p)) return true;
     const tag = p.opponent_team?.trim();
     if (!tag) return false;
@@ -133,9 +136,7 @@ export async function getPlayersToWatchInput(): Promise<PlayerStatsForWatch[]> {
   if (list.length === 0 || !supabase) return [];
 
   const ids = list.map((p) => p.id);
-  const { data } = await supabase.from("plate_appearances").select(PLATE_APPEARANCE_COLUMNS).in("batter_id", ids);
-
-  const allPAs = (data ?? []) as PlateAppearance[];
+  const allPAs = await getPlateAppearancesByBatters(ids);
   const byBatter = new Map<string, PlateAppearance[]>();
   for (const pa of allPAs) {
     if (isDemoId(pa.batter_id)) continue;

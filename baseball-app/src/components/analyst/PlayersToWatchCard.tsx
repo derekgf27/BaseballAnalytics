@@ -52,7 +52,6 @@ function TrendPair({ formatted }: { formatted: string }) {
     return <span className="font-semibold text-[var(--text)]">{formatted}</span>;
   }
   const low = Math.min(p.a, p.b);
-  const high = Math.max(p.a, p.b);
   const cls = (n: number) => {
     if (p.a === p.b) return "font-semibold text-[var(--text-muted)]";
     if (n === low) return "font-semibold text-[var(--danger)]";

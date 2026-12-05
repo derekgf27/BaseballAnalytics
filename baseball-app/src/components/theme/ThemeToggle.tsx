@@ -1,7 +1,6 @@
 "use client";
 
 import { useTheme } from "./ThemeProvider";
-import type { AppTheme } from "@/lib/theme";
 
 function SunIcon() {
   return (
@@ -49,7 +48,6 @@ export function ThemeToggle({
   className = "",
 }: ThemeToggleProps) {
   const { theme, toggleTheme, ready } = useTheme();
-  const next: AppTheme = theme === "dark" ? "light" : "dark";
   const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
 
   if (!ready) return null;

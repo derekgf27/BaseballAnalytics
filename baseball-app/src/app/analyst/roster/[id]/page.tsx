@@ -11,7 +11,8 @@ import {
 import { canMutateData } from "@/lib/demoMode";
 import { ratingsFromEvents } from "@/lib/compute";
 import { buildAnalystPlayerSpraySplits } from "@/lib/analystPlayerSpraySplits";
-import { computeAgeYears, formatBirthDateShortUs } from "@/lib/age";
+import { computeAgeYears, formatBirthDateShortUs, parseLocalDate } from "@/lib/age";
+import { teamTodayIsoDate } from "@/lib/teamDate";
 import { PlayerProfileClientGate } from "./PlayerProfileClientGate";
 import { notFound } from "next/navigation";
 
@@ -60,7 +61,7 @@ export default async function PlayerProfilePage({
   const spraySplits = buildAnalystPlayerSpraySplits(player, players, pasAsBatter, pasAsPitcher);
 
   const canEdit = canMutateData();
-  const ageYears = computeAgeYears(player.birth_date);
+  const ageYears = computeAgeYears(player.birth_date, parseLocalDate(teamTodayIsoDate()));
   const birthdayDisplay =
     player.birth_date != null && player.birth_date !== "" ? formatBirthDateShortUs(player.birth_date) : null;
 

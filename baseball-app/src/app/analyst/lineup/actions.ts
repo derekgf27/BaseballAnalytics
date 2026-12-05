@@ -4,7 +4,6 @@ import {
   getSavedLineups,
   getSavedLineupWithSlots,
   insertSavedLineup,
-  updateSavedLineup,
   deleteSavedLineup as deleteSavedLineupQuery,
 } from "@/lib/db/queries";
 import type { SavedLineup, SavedLineupWithSlots } from "@/lib/types";

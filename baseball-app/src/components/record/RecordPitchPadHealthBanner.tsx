@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { PitchTrackerPadHealthAlert } from "@/lib/record/pitchTrackerPadHealth";
 
 const LEVEL_CLASS: Record<PitchTrackerPadHealthAlert["level"], string> = {
@@ -15,20 +15,15 @@ function defaultExpanded(level: PitchTrackerPadHealthAlert["level"]): boolean {
 }
 
 export function RecordPitchPadHealthBanner({ alert }: { alert: PitchTrackerPadHealthAlert | null }) {
-  const [expanded, setExpanded] = useState(false);
-  const alertKeyRef = useRef<string | null>(null);
+  const [expanded, setExpanded] = useState(() => (alert ? defaultExpanded(alert.level) : false));
 
-  useEffect(() => {
-    if (!alert) {
-      alertKeyRef.current = null;
-      return;
-    }
-    const key = `${alert.level}:${alert.title}`;
-    if (alertKeyRef.current !== key) {
-      alertKeyRef.current = key;
-      setExpanded(defaultExpanded(alert.level));
-    }
-  }, [alert]);
+  // A different alert resets the expanded default (adjust state during render, not in an effect).
+  const alertKey = alert ? `${alert.level}:${alert.title}` : null;
+  const [prevAlertKey, setPrevAlertKey] = useState(alertKey);
+  if (alertKey !== prevAlertKey) {
+    setPrevAlertKey(alertKey);
+    if (alert) setExpanded(defaultExpanded(alert.level));
+  }
 
   if (!alert) return null;
 

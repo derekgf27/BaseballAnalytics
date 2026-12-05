@@ -83,7 +83,6 @@ import {
   RESULT_IS_HIT,
 } from "@/lib/paResultSets";
 import {
-  isClubRosterPlayer,
   isPitcherPlayer,
   matchupLabelUsFirst,
   pitchersForGameTeamSide,
@@ -96,16 +95,12 @@ import type {
   PlateAppearance,
   PAResult,
   BaseState,
-  BattedBallType,
-  HitDirection,
   BaserunningEvent,
   BaserunningEventInsert,
   PitchEvent,
   PitchEventDraft,
   PitchOutcome,
   PitchTrackerPitchType,
-  Throws,
-  Bats,
 } from "@/lib/types";
 import { PitchPadCountTransition } from "@/components/record/PitchPadCountTransition";
 import { RecordPageToast } from "@/components/record/RecordPageToast";
@@ -172,7 +167,6 @@ import {
   RESULT_ADDS_ONE_OUT,
   RESULT_ALLOWS_OPTIONAL_ERROR_ON_HIT,
   RESULT_GROUPS,
-  RESULT_IS_OUT,
   RESULT_OPTIONS,
 } from "@/lib/record/recordPageConstants";
 import { batterBatsLetter, batterSelectOptionText } from "@/lib/record/recordBatterSelect";
@@ -224,13 +218,11 @@ import {
   clearScoredRunnersFromSlots,
   getRunnerIdsAfterResult,
   hasRunnersOnBaseForm,
-  normBaseStateBits,
   occupiedRunnerIdsFromForm,
   removeRunnerAfterCaughtStealing,
   validateStealAttempt,
 } from "@/lib/record/recordRunnerState";
 import type {
-  DraftPitchRow,
   LastSavedPaSummary,
   PersistedRecordFormState,
   RecordResumeSnapshotV1,
@@ -432,6 +424,20 @@ export default function RecordPageClient({
   } | null>(null);
   const [toastMounted, setToastMounted] = useState(false);
   const messageDismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Toast; declared early so callbacks below can list it as a dependency. */
+  const showMsg = useCallback(
+    (type: "success" | "error" | "destructive", text: string) => {
+      if (messageDismissRef.current) clearTimeout(messageDismissRef.current);
+      setMessage({ type, text });
+      const ms = type === "error" ? 8000 : type === "destructive" ? 5000 : 4000;
+      messageDismissRef.current = setTimeout(() => {
+        setMessage(null);
+        messageDismissRef.current = null;
+      }, ms);
+    },
+    []
+  );
+
   /** Detect same defensive half pitching change (for inherited runner R/ER). */
   const prevPitchContextRef = useRef<{ side: "home" | "away"; pitcherId: string | null } | null>(null);
   const prevInningFrameKeyRef = useRef<string | null>(null);
@@ -439,7 +445,6 @@ export default function RecordPageClient({
   /** Pitch log rows for the loaded game (drives Sw% / Whiff% / Foul% on Pitch data card). */
   const [gamePitchEvents, setGamePitchEvents] = useState<PitchEvent[]>([]);
   /** Pitch types for mix strip (includes coach iPad types before ball/strike is set). */
-  const [gamePitchDistributionEvents, setGamePitchDistributionEvents] = useState<PitchEvent[]>([]);
   const [lineupAway, setLineupAway] = useState<{
     order: string[];
     positionByPlayerId: Record<string, string>;
@@ -557,7 +562,7 @@ export default function RecordPageClient({
     return () => {
       void sb.removeChannel(channel);
     };
-  }, [selectedGameId]);
+  }, [selectedGameId, setCountBalls, setCountStrikes]);
 
   const {
     rows: coachPitchRows,
@@ -591,7 +596,7 @@ export default function RecordPageClient({
     if (countBalls === 0 && countStrikes === 0) {
       setFirstCountFromZero(null);
     }
-  }, [countBalls, countStrikes, draftPitchLog.length]);
+  }, [countBalls, countStrikes, draftPitchLog.length, setFirstCountFromZero]);
 
   /** Derive count / pitch totals from pitch log (+ coach rows) and inferred terminal pitch when Outcome is set. */
   const draftPitchSequenceSummary = useMemo(
@@ -616,7 +621,7 @@ export default function RecordPageClient({
     setCountStrikes(draftPitchSequenceSummary.finalStrikes);
     const f = draftPitchSequenceSummary.first_pitch_strike;
     setFirstCountFromZero(f === true ? "strike" : f === false ? "ball" : null);
-  }, [draftPitchSequenceSummary]);
+  }, [draftPitchSequenceSummary, setCountBalls, setCountStrikes, setFirstCountFromZero, setPitchesSeen, setStrikesThrown]);
 
   const prevDraftPitchLenRef = useRef(0);
   useEffect(() => {
@@ -629,7 +634,7 @@ export default function RecordPageClient({
       setCountStrikes(0);
       setFirstCountFromZero(null);
     }
-  }, [draftPitchLog.length]);
+  }, [draftPitchLog.length, setCountBalls, setCountStrikes, setFirstCountFromZero, setPitchesSeen, setStrikesThrown]);
 
   /**
    * No pitch-by-pitch log: clear 1/1 quick defaults when leaving a terminal outcome that auto-filled totals.
@@ -654,7 +659,7 @@ export default function RecordPageClient({
       setStrikesThrown((s) => (s === 0 || s === "" ? "" : s));
     }
     prevResultForBipDefaultsRef.current = result;
-  }, [result, draftPitchLog.length, draftPitchSequenceSummary]);
+  }, [result, draftPitchLog.length, draftPitchSequenceSummary, setPitchesSeen, setStrikesThrown]);
 
   useEffect(() => {
     if (result == null) return;
@@ -667,7 +672,7 @@ export default function RecordPageClient({
     if (!hasRunnersOnBaseForm(baseState)) {
       setErrorFielderIds([]);
     }
-  }, [result, baseState]);
+  }, [result, baseState, setErrorFielderIds]);
 
   useEffect(() => {
     if (pitchesSeen === "") return;
@@ -681,7 +686,7 @@ export default function RecordPageClient({
         return s;
       });
     }
-  }, [pitchesSeen]);
+  }, [pitchesSeen, setStrikesThrown]);
 
   const selectedGame = selectedGameId && game?.id === selectedGameId ? game : null;
   const recordLocked = selectedGame != null && isGameFinalized(selectedGame);
@@ -841,7 +846,7 @@ export default function RecordPageClient({
       setInheritedForPriorPitcher({ chargeId: null, runnerIds: [] });
     }
     prevInningFrameKeyRef.current = inningFrameKey;
-  }, [inningFrameKey]);
+  }, [inningFrameKey, setInheritedForPriorPitcher]);
 
   useEffect(() => {
     const prev = prevPitchContextRef.current;
@@ -894,14 +899,7 @@ export default function RecordPageClient({
     });
 
     prevPitchContextRef.current = { side: pitchingSide, pitcherId };
-  }, [
-    pitcherId,
-    pitchingSide,
-    baseState,
-    runnerOn1bId,
-    runnerOn2bId,
-    runnerOn3bId,
-  ]);
+  }, [pitcherId, pitchingSide, baseState, runnerOn1bId, runnerOn2bId, runnerOn3bId, setInheritedForPriorPitcher]);
 
   const lineupForBatting = battingSide === "away" ? lineupAway : lineupHome;
 
@@ -1018,16 +1016,7 @@ export default function RecordPageClient({
       }));
       queueMicrotask(() => batterSelectRef.current?.focus());
     },
-    [
-      battingSide,
-      lineupAway,
-      lineupHome,
-      selectedGameId,
-      selectedGame,
-      saveRecordGameLineup,
-      setBatterId,
-      setNextBatterIndexBySide,
-    ]
+    [battingSide, lineupAway, lineupHome, selectedGameId, selectedGame, setBatterId, setNextBatterIndexBySide, saveRecordGameLineup, showMsg]
   );
   const handleQuickAddPitcherCreated = useCallback(
     async ({ player }: QuickAddPitcherCreatedPayload) => {
@@ -1051,7 +1040,7 @@ export default function RecordPageClient({
       }
       showMsg("success", `${player.name.trim()} is on the mound.`);
     },
-    [pitchingSide, selectedGameId, selectedGame, setPitcherId, setPitcherBySide]
+    [setPitcherId, setPitcherBySide, selectedGameId, selectedGame, showMsg, pitchingSide]
   );
   const lineupForBattingTable =
     displayBattingSide === "away" ? lineupAway : lineupHome;
@@ -1245,15 +1234,7 @@ export default function RecordPageClient({
       statPitchType,
       distributionPitchEventsForPitchMixCard
     );
-  }, [
-    statPitchType,
-    pitcherId,
-    pasForPitchMixUnderPitchingTable,
-    pitchEventsForPitchMixCard,
-    distributionPitchEventsForPitchMixCard,
-    draftPitchLog,
-    coachRowsThisAb,
-  ]);
+  }, [statPitchType, pitcherId, pasForPitchMixUnderPitchingTable, pitchEventsForPitchMixCard, distributionPitchEventsForPitchMixCard]);
 
   const pitcherNameForPitchTypeStats = useMemo(() => {
     if (!pitcherId) return "Pitcher";
@@ -1440,12 +1421,12 @@ export default function RecordPageClient({
       setErrorFielderIds(prevErrorFielderIdsBeforeRoeModalRef.current);
     }
     setErrorFielderModalMode(null);
-  }, [errorFielderModalMode]);
+  }, [errorFielderModalMode, setErrorFielderIds, setResult]);
 
   const handleErrorFielderModalConfirm = useCallback((fielderIds: string[]) => {
     setErrorFielderIds(fielderIds);
     setErrorFielderModalMode(null);
-  }, []);
+  }, [setErrorFielderIds]);
 
   /** Close fielder picker if result no longer matches the open mode. */
   useEffect(() => {
@@ -1459,11 +1440,11 @@ export default function RecordPageClient({
 
   const undoLastDraftPitch = useCallback(() => {
     setDraftPitchLog((prev) => prev.slice(0, -1));
-  }, []);
+  }, [setDraftPitchLog]);
 
   const clearDraftPitchLog = useCallback(() => {
     setDraftPitchLog([]);
-  }, []);
+  }, [setDraftPitchLog]);
 
   const loadPAs = useCallback((options?: { resetBatter?: boolean; softRefresh?: boolean }) => {
     if (!selectedGameId) return;
@@ -1473,7 +1454,6 @@ export default function RecordPageClient({
     if (!softRefresh) {
       setAllPAsForGame([]);
       setGamePitchEvents([]);
-      setGamePitchDistributionEvents([]);
       setLineupAway({ order: [], positionByPlayerId: {} });
       setLineupHome({ order: [], positionByPlayerId: {} });
     }
@@ -1481,11 +1461,10 @@ export default function RecordPageClient({
       fetchPAsForGame(selectedGameId),
       fetchGameLineupOrder(selectedGameId),
       fetchBaserunningEventsForGame(selectedGameId),
-    ]).then(([{ pas, pitchEvents, distributionPitchEvents }, lineups, events]) => {
+    ]).then(([{ pas, pitchEvents }, lineups, events]) => {
       if (requestId !== loadPasRequestIdRef.current) return;
       setAllPAsForGame(pas);
       setGamePitchEvents(pitchEvents);
-      setGamePitchDistributionEvents(distributionPitchEvents);
       pitchEventsByGameRef.current = pitchEvents;
       setBaserunningEvents(events);
       setLineupAway(lineups.away);
@@ -1559,7 +1538,7 @@ export default function RecordPageClient({
         resumeStackByGameRef.current.set(selectedGameId, []);
       }
     });
-  }, [selectedGameId, fetchPAsForGame, fetchGameLineupOrder, fetchBaserunningEventsForGame, players]);
+  }, [selectedGameId, fetchPAsForGame, fetchGameLineupOrder, fetchBaserunningEventsForGame, players, setInning, setInningHalf, setOuts, setBaseState, setRunnerOn1bId, setRunnerOn2bId, setRunnerOn3bId, setNextBatterIndexBySide, setPitcherBySide, setBatterId]);
 
   useEffect(() => {
     formHydratedForGameRef.current = null;
@@ -1592,7 +1571,7 @@ export default function RecordPageClient({
 
   useEffect(() => {
     setBattingTablePeekOther(false);
-  }, [inningHalf]);
+  }, [inningHalf, setBattingTablePeekOther]);
 
   const applySavedFormFromStorage = useCallback(
     (saved: PersistedRecordFormState) => {
@@ -1645,7 +1624,7 @@ export default function RecordPageClient({
         if (fromOrder) setBatterId(fromOrder);
       }
     },
-    [players]
+    [players, setBaseState, setBatterId, setInning, setInningHalf, setNextBatterIndexBySide, setOuts, setPitcherBySide, setPitcherId, setRunnerOn1bId, setRunnerOn2bId, setRunnerOn3bId]
   );
 
   const clearNewPaDraftFields = useCallback(() => {
@@ -1673,7 +1652,7 @@ export default function RecordPageClient({
         }));
       }
     },
-    [lineupAway.order, lineupHome.order]
+    [lineupAway.order, lineupHome.order, setBaseState, setBatterId, setInning, setInningHalf, setNextBatterIndexBySide, setOuts, setRunnerOn1bId, setRunnerOn2bId, setRunnerOn3bId]
   );
 
   useEffect(() => {
@@ -1793,14 +1772,7 @@ export default function RecordPageClient({
     const slot = (nextBatterIndexBySide[battingSide] ?? 0) % battersForDropdown.length;
     const restoredId = battersForDropdown[slot]?.id ?? null;
     if (restoredId && restoredId !== batterId) setBatterId(restoredId);
-  }, [
-    lineupForBatting.order,
-    players,
-    battersForDropdown,
-    batterId,
-    battingSide,
-    nextBatterIndexBySide,
-  ]);
+  }, [lineupForBatting.order, players, battersForDropdown, batterId, battingSide, nextBatterIndexBySide, setBatterId, setNextBatterIndexBySide]);
 
   /** Keep pitcher on defensive roster; remember user choice per side, else use starter fallback. */
   useEffect(() => {
@@ -1830,14 +1802,7 @@ export default function RecordPageClient({
     if (pitcherBySide[pitchingSide] !== resolved) {
       setPitcherBySide((prev) => ({ ...prev, [pitchingSide]: resolved }));
     }
-  }, [
-    pitchersForDropdown,
-    pitcherId,
-    pitcherBySide,
-    pitchingSide,
-    selectedGame?.starting_pitcher_home_id,
-    selectedGame?.starting_pitcher_away_id,
-  ]);
+  }, [pitchersForDropdown, pitcherId, pitcherBySide, pitchingSide, selectedGame?.starting_pitcher_home_id, selectedGame?.starting_pitcher_away_id, setPitcherId, setPitcherBySide]);
 
   /**
    * Coach pitch pad always tracks our mound pitcher — not the opponent arm while we hit.
@@ -1884,17 +1849,17 @@ export default function RecordPageClient({
       const allowed = new Set(unique);
       return prev.filter((id) => allowed.has(id));
     });
-  }, [result, baseState, runnerOn1bId, runnerOn2bId, runnerOn3bId, batterId]);
+  }, [result, baseState, runnerOn1bId, runnerOn2bId, runnerOn3bId, batterId, setUnearnedRunsScoredPlayerIds, setRunsScoredPlayerIds]);
 
   useEffect(() => {
     if (result !== "hr") return;
     setRbi(runsScoredPlayerIds.length);
-  }, [result, runsScoredPlayerIds]);
+  }, [result, runsScoredPlayerIds, setRbi]);
 
   /** Drop unearned flags for anyone no longer in Who scored. */
   useEffect(() => {
     setUnearnedRunsScoredPlayerIds((prev) => prev.filter((id) => runsScoredPlayerIds.includes(id)));
-  }, [runsScoredPlayerIds]);
+  }, [runsScoredPlayerIds, setUnearnedRunsScoredPlayerIds]);
 
   /** ROE reachers are always unearned when marked as scoring (user can still tap E to override). */
   useEffect(() => {
@@ -1906,7 +1871,7 @@ export default function RecordPageClient({
       }
       return [...next];
     });
-  }, [runsScoredPlayerIds, playerIdsReachedOnError]);
+  }, [runsScoredPlayerIds, playerIdsReachedOnError, setUnearnedRunsScoredPlayerIds]);
 
   /** Hide manual E/UE when no error context — keep auto-UE for ROE reachers (HR keeps per-scorer E/UE). */
   useEffect(() => {
@@ -1916,14 +1881,14 @@ export default function RecordPageClient({
         prev.filter((id) => playerIdsReachedOnError.has(id) && runsScoredPlayerIds.includes(id))
       );
     }
-  }, [result, showEarnedUnearnedRunControls, playerIdsReachedOnError, runsScoredPlayerIds]);
+  }, [result, showEarnedUnearnedRunControls, playerIdsReachedOnError, runsScoredPlayerIds, setUnearnedRunsScoredPlayerIds]);
 
   /** Cap RBI to scorers (and 4) when not HR — HR effect owns both fields. RBI can stay below runs when some score on error. */
   useEffect(() => {
     if (result === "hr") return;
     const n = runsScoredPlayerIds.length;
     setRbi((r) => Math.max(0, Math.min(r, Math.min(n, 4))));
-  }, [runsScoredPlayerIds, result]);
+  }, [runsScoredPlayerIds, result, setRbi]);
 
   /** Keep hit direction / batted-ball type for balls in play, clear for non-BIP outcomes. */
   useEffect(() => {
@@ -1931,7 +1896,7 @@ export default function RecordPageClient({
       setHitDirection(null);
       setBattedBallType(null);
     }
-  }, [result]);
+  }, [result, setBattedBallType, setHitDirection]);
 
   const prevResultForBipDefaultRef = useRef<PAResult | null>(null);
   /** Default batted-ball type from last saved preference when entering a BIP outcome. */
@@ -1944,14 +1909,14 @@ export default function RecordPageClient({
     if (prev == null || !RESULT_ALLOWS_HIT_DIRECTION.has(prev)) {
       setBattedBallType(pref);
     }
-  }, [result, battedBallType]);
+  }, [result, battedBallType, setBattedBallType]);
 
   /** GIDP / FC / SF / SH invalid with bases empty — clear selection if user empties the diamond. */
   useEffect(() => {
     if (result != null && requiresRunnerOnBaseForResult(result) && baseState === "000") {
       setResult(null);
     }
-  }, [baseState, result]);
+  }, [baseState, result, setResult]);
 
   const dismissMessage = useCallback(() => {
     if (messageDismissRef.current) {
@@ -1960,19 +1925,6 @@ export default function RecordPageClient({
     }
     setMessage(null);
   }, []);
-
-  const showMsg = useCallback(
-    (type: "success" | "error" | "destructive", text: string) => {
-      if (messageDismissRef.current) clearTimeout(messageDismissRef.current);
-      setMessage({ type, text });
-      const ms = type === "error" ? 8000 : type === "destructive" ? 5000 : 4000;
-      messageDismissRef.current = setTimeout(() => {
-        setMessage(null);
-        messageDismissRef.current = null;
-      }, ms);
-    },
-    []
-  );
 
   /** Sync mid-PA draft when another tab writes a newer revision to localStorage. */
   useEffect(() => {
@@ -2045,7 +1997,7 @@ export default function RecordPageClient({
         return [...prev, { clientKey, balls_before: balls, strikes_before: strikes, outcome }];
       });
     },
-    [showMsg]
+    [setDraftPitchLog, showMsg]
   );
 
   const handleBaserunning = useCallback(
@@ -2155,6 +2107,15 @@ export default function RecordPageClient({
       runnerOn2bId,
       runnerOn3bId,
       baseState,
+      autoAdvanceAfterThreeOuts,
+      showMsg,
+      setBaseState,
+      setInning,
+      setInningHalf,
+      setOuts,
+      setRunnerOn1bId,
+      setRunnerOn2bId,
+      setRunnerOn3bId,
     ]
   );
 
@@ -2514,7 +2475,6 @@ export default function RecordPageClient({
           created_at: created,
         }));
         setGamePitchEvents((prev) => [...prev, ...optimisticEvents]);
-        setGamePitchDistributionEvents((prev) => [...prev, ...optimisticEvents]);
       }
       setDraftPitchLog([]);
       setResult(null);
@@ -2957,7 +2917,7 @@ export default function RecordPageClient({
       const next = prev.filter((id) => scoringCandidateIdSet.has(id));
       return next.length === prev.length ? prev : next;
     });
-  }, [scoringCandidateIdSet, runsScoredPlayerIds]);
+  }, [scoringCandidateIdSet, runsScoredPlayerIds, setRunsScoredPlayerIds]);
 
   /**
    * Display-only fallback:
@@ -3133,14 +3093,7 @@ export default function RecordPageClient({
     setNextBatterIndexBySide((prev) => ({ ...prev, [battingSide]: nextIdx }));
     setBatterId(battersForDropdown[nextIdx]?.id ?? null);
     queueMicrotask(() => batterSelectRef.current?.focus());
-  }, [
-    lineupForBatting.order,
-    players,
-    battersForDropdown,
-    batterId,
-    nextBatterIndexBySide,
-    battingSide,
-  ]);
+  }, [lineupForBatting.order, battersForDropdown, nextBatterIndexBySide, battingSide, setNextBatterIndexBySide, setBatterId, batterId, players]);
 
   const repeatLastSavedOutcome = useCallback(() => {
     const rep = lastRepeatablePaRef.current;
@@ -3167,7 +3120,7 @@ export default function RecordPageClient({
       setErrorFielderIds([]);
       setResult(rep.result);
     }
-  }, [showMsg, result, errorFielderIds]);
+  }, [setDraftPitchLog, setCountBalls, setCountStrikes, setFirstCountFromZero, setHitDirection, setBattedBallType, showMsg, result, errorFielderIds, setResult, setErrorFielderIds]);
 
   const handleSaveRef = useRef(handleSave);
   handleSaveRef.current = handleSave;

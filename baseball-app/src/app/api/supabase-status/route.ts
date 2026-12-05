@@ -23,7 +23,7 @@ export async function GET() {
   }
 
   try {
-    const { data, error } = await supabase.from("players").select("id").limit(1);
+    const { error } = await supabase.from("players").select("id").limit(1);
     if (error) {
       return NextResponse.json(
         { connected: false, error: error.message, code: error.code },

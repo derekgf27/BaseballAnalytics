@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { totalRunsBottom, totalRunsTop } from "@/lib/compute/boxScore";
+import { suggestPitchingDecisions } from "@/lib/compute/pitchingDecisions";
 import { comparePlayersByLastNameThenFull } from "@/lib/playerSort";
 import { winningSideFromRuns, pitcherIdsForTeamSide } from "@/lib/gameRecord";
 import type { Game, PlateAppearance, Player } from "@/lib/types";
@@ -153,12 +154,39 @@ export function FinalizeGameModal({
   const winningTeamName = winningSide === "home" ? game.home_team : winningSide === "away" ? game.away_team : null;
   const losingTeamName = losingSide === "home" ? game.home_team : losingSide === "away" ? game.away_team : null;
 
-  useEffect(() => {
-    if (!open) return;
-    setWinningId(initialWinningPitcherId?.trim() ?? "");
-    setSaveId(initialSavePitcherId?.trim() ?? "");
-    setLosingId(initialLosingPitcherId?.trim() ?? "");
-  }, [open, initialWinningPitcherId, initialSavePitcherId, initialLosingPitcherId]);
+  const hasSavedDecisions = Boolean(
+    initialWinningPitcherId?.trim() || initialSavePitcherId?.trim() || initialLosingPitcherId?.trim()
+  );
+
+  /** Suggested W / L / SV from the play log; only used when nothing has been saved for this game yet. */
+  const suggested = useMemo(() => {
+    if (!open || hasSavedDecisions) return null;
+    const s = suggestPitchingDecisions(game, gamePas, finalHomeRuns, finalAwayRuns);
+    // Keep only pitchers the dropdowns can show.
+    const inList = (id: string | null, ids: string[]) => (id && ids.includes(id) ? id : "");
+    return {
+      winningId: inList(s.winningPitcherId, candidatePitcherIds),
+      saveId: inList(s.savePitcherId, candidatePitcherIds),
+      losingId: inList(s.losingPitcherId, losingCandidatePitcherIds),
+    };
+  }, [open, hasSavedDecisions, game, gamePas, finalHomeRuns, finalAwayRuns, candidatePitcherIds, losingCandidatePitcherIds]);
+  const hasSuggestion = Boolean(suggested && (suggested.winningId || suggested.losingId || suggested.saveId));
+
+  // Prefill each time the modal opens (adjusted during render): saved decisions, else the suggestion.
+  const prefillKey = open
+    ? `${initialWinningPitcherId ?? ""}|${initialSavePitcherId ?? ""}|${initialLosingPitcherId ?? ""}|${
+        suggested ? `${suggested.winningId}|${suggested.saveId}|${suggested.losingId}` : ""
+      }`
+    : null;
+  const [prevPrefillKey, setPrevPrefillKey] = useState<string | null>(null);
+  if (prefillKey !== prevPrefillKey) {
+    setPrevPrefillKey(prefillKey);
+    if (prefillKey != null) {
+      setWinningId(suggested?.winningId ?? initialWinningPitcherId?.trim() ?? "");
+      setSaveId(suggested?.saveId ?? initialSavePitcherId?.trim() ?? "");
+      setLosingId(suggested?.losingId ?? initialLosingPitcherId?.trim() ?? "");
+    }
+  }
 
   const samePitcherError = Boolean(winningId && saveId && winningId === saveId);
   const winningLosingSameError = Boolean(winningId && losingId && winningId === losingId);
@@ -245,6 +273,12 @@ export function FinalizeGameModal({
 
         {winningSide != null ? (
           <div className="mt-4 space-y-3">
+            {hasSuggestion ? (
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Pre-filled from the play log (pitcher of record when the lead was taken for good, and who was
+                charged with the go-ahead run). Check before finalizing — the official scorer has the final say.
+              </p>
+            ) : null}
             <label className="block">
               <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Winning pitcher

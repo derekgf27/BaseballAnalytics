@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchPreGameOverview, type PreGameOverviewPayload } from "@/app/reports/actions";
 import { formatDateMMDDYYYY } from "@/lib/format";
 import { matchupLabelUsFirst } from "@/lib/opponentUtils";
@@ -39,50 +39,38 @@ export function CoachMatchupClient({
   teamTrendInsights: string[];
 }) {
   const [gameId, setGameId] = useState(initialGameId ?? games[0]?.id ?? "");
-  const [overview, setOverview] = useState<PreGameOverviewPayload | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const overviewCacheRef = useRef<Map<string, PreGameOverviewPayload>>(new Map());
+  // Results are kept per game id, so switching games derives loading / error state
+  // instead of resetting it in an effect. Doubles as the cache.
+  const [overviews, setOverviews] = useState<
+    Record<string, { overview: PreGameOverviewPayload } | { error: string }>
+  >({});
+  const key = gameId.trim();
+  const entry = key ? overviews[key] : undefined;
+  const overview = entry && "overview" in entry ? entry.overview : null;
+  const error = entry && "error" in entry ? entry.error : null;
+  const loading = Boolean(key) && entry == null;
 
   const selectedGame = useMemo(
     () => games.find((g) => g.id === gameId) ?? null,
     [games, gameId]
   );
 
+  const hasEntry = entry != null;
   useEffect(() => {
-    if (!gameId.trim()) {
-      setOverview(null);
-      setLoading(false);
-      return;
-    }
-
-    const cached = overviewCacheRef.current.get(gameId);
-    if (cached) {
-      setOverview(cached);
-      setLoading(false);
-      return;
-    }
-
+    if (!key || hasEntry) return;
     let cancelled = false;
-    setLoading(true);
-    setOverview(null);
-    setError(null);
     void (async () => {
-      const res = await fetchPreGameOverview(gameId, teamTrendInsights);
+      const res = await fetchPreGameOverview(key, teamTrendInsights);
       if (cancelled) return;
-      if ("error" in res) {
-        setOverview(null);
-        setError(res.error);
-      } else {
-        overviewCacheRef.current.set(gameId, res);
-        setOverview(res);
-      }
-      setLoading(false);
+      setOverviews((prev) => ({
+        ...prev,
+        [key]: "error" in res ? { error: res.error } : { overview: res },
+      }));
     })();
     return () => {
       cancelled = true;
     };
-  }, [gameId, teamTrendInsights]);
+  }, [key, hasEntry, teamTrendInsights]);
 
   return (
     <div className="app-shell min-h-full pb-8">

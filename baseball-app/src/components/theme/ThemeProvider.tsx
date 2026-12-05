@@ -6,9 +6,14 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from "react";
+import { useIsClient } from "@/hooks/useIsClient";
+import {
+  readLocalStorageItem,
+  useLocalStorageItem,
+  writeLocalStorageItem,
+} from "@/hooks/useLocalStorageItem";
 import {
   applyThemeToDocument,
   DEFAULT_THEME,
@@ -27,46 +32,30 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<AppTheme>(DEFAULT_THEME);
-  const [ready, setReady] = useState(false);
+  // localStorage is the source of truth; ThemeScript already applied it before paint.
+  const ready = useIsClient();
+  const theme = resolveStoredTheme(useLocalStorageItem(THEME_STORAGE_KEY));
 
+  // First visit: persist the default and make sure the document matches (side effect only).
+  // Skipped during hydration, when `theme` is still the server default; otherwise a
+  // light-theme user would see a dark flash before the stored value is read.
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY);
-      const initial = resolveStoredTheme(stored);
-      if (stored == null) {
-        localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_THEME);
-      }
-      setThemeState(initial);
-      applyThemeToDocument(initial);
-    } catch {
-      applyThemeToDocument(DEFAULT_THEME);
+    if (!ready) return;
+    if (readLocalStorageItem(THEME_STORAGE_KEY) == null) {
+      writeLocalStorageItem(THEME_STORAGE_KEY, DEFAULT_THEME);
     }
-    setReady(true);
-  }, []);
+    applyThemeToDocument(theme);
+  }, [ready, theme]);
 
   const setTheme = useCallback((next: AppTheme) => {
-    setThemeState(next);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // ignore
-    }
+    writeLocalStorageItem(THEME_STORAGE_KEY, next);
     applyThemeToDocument(next);
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((current) => {
-      const next: AppTheme = current === "dark" ? "light" : "dark";
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, next);
-      } catch {
-        // ignore
-      }
-      applyThemeToDocument(next);
-      return next;
-    });
-  }, []);
+    const current = resolveStoredTheme(readLocalStorageItem(THEME_STORAGE_KEY));
+    setTheme(current === "dark" ? "light" : "dark");
+  }, [setTheme]);
 
   const value = useMemo(
     () => ({ theme, setTheme, toggleTheme, ready }),

@@ -24,49 +24,32 @@ export default async function CoachComparePlayersPage({
   const playerA = p1 ? roster.find((p) => p.id === p1) ?? null : null;
   const playerB = p2 ? roster.find((p) => p.id === p2) ?? null : null;
 
-  let battingA: BattingStatsWithSplits | null = null;
-  let battingB: BattingStatsWithSplits | null = null;
-  let pitchingA: PitchingStatsWithSplits | null = null;
-  let pitchingB: PitchingStatsWithSplits | null = null;
-  let sprayA: AnalystPlayerSpraySplits | null = null;
-  let sprayB: AnalystPlayerSpraySplits | null = null;
-
-  const ids = [playerA?.id, playerB?.id].filter(Boolean) as string[];
-  if (ids.length > 0) {
-    const [statsMap, pitchMap] = await Promise.all([
-      getBattingStatsWithSplitsForPlayers(ids),
-      getPitchingStatsForPlayers(ids),
+  /** Spray splits from this player's PAs as batter and as pitcher. */
+  const spraysFor = async (p: typeof playerA): Promise<AnalystPlayerSpraySplits | null> => {
+    if (!p) return null;
+    const [asBatter, asPitcher] = await Promise.all([
+      getPlateAppearancesByBatter(p.id),
+      getPlateAppearancesByPitcher(p.id),
     ]);
-    if (playerA) battingA = statsMap[playerA.id] ?? null;
-    if (playerB) battingB = statsMap[playerB.id] ?? null;
-    if (playerA) pitchingA = pitchMap[playerA.id] ?? null;
-    if (playerB) pitchingB = pitchMap[playerB.id] ?? null;
-  }
+    return buildAnalystPlayerSpraySplits(p, players, asBatter, asPitcher);
+  };
 
-  const pasPromises: Promise<unknown>[] = [];
-  if (playerA) {
-    pasPromises.push(
-      (async () => {
-        const [pasAbA, pasApA] = await Promise.all([
-          getPlateAppearancesByBatter(playerA.id),
-          getPlateAppearancesByPitcher(playerA.id),
-        ]);
-        sprayA = buildAnalystPlayerSpraySplits(playerA, players, pasAbA, pasApA);
-      })()
-    );
-  }
-  if (playerB) {
-    pasPromises.push(
-      (async () => {
-        const [pasAbB, pasApB] = await Promise.all([
-          getPlateAppearancesByBatter(playerB.id),
-          getPlateAppearancesByPitcher(playerB.id),
-        ]);
-        sprayB = buildAnalystPlayerSpraySplits(playerB, players, pasAbB, pasApB);
-      })()
-    );
-  }
-  await Promise.all(pasPromises);
+  // Stats and spray data are independent — load them all at once.
+  const ids = [playerA?.id, playerB?.id].filter(Boolean) as string[];
+  const [statsMap, pitchMap, sprayA, sprayB] = await Promise.all([
+    ids.length > 0
+      ? getBattingStatsWithSplitsForPlayers(ids)
+      : Promise.resolve({} as Record<string, BattingStatsWithSplits>),
+    ids.length > 0
+      ? getPitchingStatsForPlayers(ids)
+      : Promise.resolve({} as Record<string, PitchingStatsWithSplits>),
+    spraysFor(playerA),
+    spraysFor(playerB),
+  ]);
+  const battingA = playerA ? (statsMap[playerA.id] ?? null) : null;
+  const battingB = playerB ? (statsMap[playerB.id] ?? null) : null;
+  const pitchingA = playerA ? (pitchMap[playerA.id] ?? null) : null;
+  const pitchingB = playerB ? (pitchMap[playerB.id] ?? null) : null;
 
   return (
     <Suspense

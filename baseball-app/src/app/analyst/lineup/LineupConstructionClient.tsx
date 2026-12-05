@@ -162,9 +162,14 @@ export default function LineupConstructionClient({
   );
   const playerMap = useMemo(() => new Map(initialPlayers.map((p) => [p.id, p])), [initialPlayers]);
   const lineupSplitForStats: LineupSplitView = "overall";
-  const [selectedGameId, setSelectedGameId] = useState<string | null>(
+  const [selectedGameIdRaw, setSelectedGameId] = useState<string | null>(
     gameMode ? (initialGameId ?? null) : null
   );
+  // In game mode, fall back to the first editable game when the selection is missing or finalized.
+  const selectedGameId =
+    gameMode && !(selectedGameIdRaw && editableGames.some((g) => g.id === selectedGameIdRaw))
+      ? (editableGames[0]?.id ?? null)
+      : selectedGameIdRaw;
   const [loadingLineup, setLoadingLineup] = useState(false);
   const [lineup, setLineup] = useState<LineupSlotState[]>(() => {
     if (gameMode && initialGameLineup.length > 0) {
@@ -202,36 +207,40 @@ export default function LineupConstructionClient({
     return () => clearTimeout(t);
   }, [saveStatus]);
 
-  useEffect(() => {
-    if (!gameMode) return;
-    if (selectedGameId && editableGames.some((g) => g.id === selectedGameId)) return;
-    setSelectedGameId(editableGames[0]?.id ?? null);
-  }, [gameMode, editableGames, selectedGameId]);
+  // Load the game's saved lineup when the game / side changes. The initial game's lineup
+  // arrives from the server; other games are fetched. Adjusted during render + fetch effect.
+  const lineupLoadKey = gameMode && selectedGameId ? `${selectedGameId}|${lineupSide}` : null;
+  const usesInitialLineup =
+    lineupLoadKey != null &&
+    selectedGameId === initialGameId &&
+    initialGameLineup.length > 0 &&
+    initialGameOurSide != null &&
+    lineupSide === initialGameOurSide;
+  const [prevLineupLoadKey, setPrevLineupLoadKey] = useState<string | null>(null);
+  if (lineupLoadKey !== prevLineupLoadKey) {
+    setPrevLineupLoadKey(lineupLoadKey);
+    if (usesInitialLineup) {
+      setLineup(initialGameLineupToState(initialGameLineup, playerMap));
+      setLoadingLineup(false);
+    } else {
+      setLoadingLineup(lineupLoadKey != null);
+    }
+  }
 
   useEffect(() => {
-    if (!gameMode || !selectedGameId) return;
-    if (
-      selectedGameId === initialGameId &&
-      initialGameLineup.length > 0 &&
-      initialGameOurSide != null &&
-      lineupSide === initialGameOurSide
-    ) {
-      setLineup(initialGameLineupToState(initialGameLineup, playerMap));
-      return;
-    }
-    setLoadingLineup(true);
+    if (lineupLoadKey == null || usesInitialLineup || !selectedGameId) return;
+    let cancelled = false;
     fetchGameLineupForCoach(selectedGameId, lineupSide)
-      .then((slots) => setLineup(slotsToLineupState(slots, playerMap)))
-      .finally(() => setLoadingLineup(false));
-  }, [
-    gameMode,
-    selectedGameId,
-    lineupSide,
-    initialGameId,
-    initialGameLineup,
-    initialGameOurSide,
-    playerMap,
-  ]);
+      .then((slots) => {
+        if (!cancelled) setLineup(slotsToLineupState(slots, playerMap));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingLineup(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lineupLoadKey, usesInitialLineup, selectedGameId, lineupSide, playerMap]);
 
   const sensors = useTouchOptimizedDndSensors();
 

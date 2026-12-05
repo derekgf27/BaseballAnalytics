@@ -1,5 +1,14 @@
--- Baseball Analytics MVP — Event-first schema
+-- Baseball Analytics — Event-first schema (fresh install)
 -- Run in Supabase SQL editor. No aggregates stored; stats derived from events.
+--
+-- This file is the full current table shape (all column migrations folded in) with OPEN
+-- "allow all" policies, suitable for local development and the read-only demo.
+-- For a real deployment with sign-in, also run, in order:
+--   supabase/migrations/20260608_profiles_roles.sql
+--   supabase/migrations/20260609_profiles_username.sql
+--   supabase/migrations/20260610_login_username_lookup.sql
+--   supabase/migrations/20260611_rls_role_based_security.sql   (replaces the open policies below)
+-- Existing databases: apply any migrations in supabase/migrations/ you have not run yet.
 
 -- Players first (games and events reference this table)
 create table if not exists public.players (
@@ -81,6 +90,7 @@ create table if not exists public.plate_appearances (
   pitcher_hand text check (pitcher_hand is null or pitcher_hand in ('L', 'R')),
   pitcher_id uuid references public.players(id) on delete set null,
   error_fielder_id uuid references public.players(id) on delete set null,
+  error_fielder_ids uuid[] default '{}',
   inning_half text check (inning_half is null or inning_half in ('top', 'bottom')),
   notes text,
   created_at timestamptz default now()
@@ -91,6 +101,7 @@ create index if not exists idx_pa_batter on public.plate_appearances(batter_id);
 create index if not exists idx_pa_game_batter on public.plate_appearances(game_id, batter_id);
 create index if not exists idx_pa_pitcher on public.plate_appearances(pitcher_id);
 create index if not exists idx_pa_error_fielder on public.plate_appearances(error_fielder_id);
+create index if not exists idx_pa_error_fielder_ids on public.plate_appearances using gin (error_fielder_ids);
 
 -- Pitch-by-pitch log (count before each pitch + outcome); optional per PA.
 create table if not exists public.pitch_events (
@@ -194,7 +205,7 @@ create table if not exists public.game_lineups (
   slot int not null check (slot >= 1 and slot <= 9),
   player_id uuid not null references public.players(id),
   position text,
-  unique(game_id, side, slot)
+  constraint game_lineups_game_side_slot_unique unique(game_id, side, slot)
 );
 
 create index if not exists idx_lineup_game on public.game_lineups(game_id);
@@ -255,3 +266,67 @@ create policy "Allow all for internal tool" on public.saved_lineup_slots for all
 create policy "Allow all for internal tool" on public.baserunning_events for all using (true) with check (true);
 create policy "Allow all for internal tool" on public.pitches for all using (true) with check (true);
 create policy "Allow all for internal tool" on public.tracked_opponents for all using (true) with check (true);
+
+-- Atomic plate appearance + pitch log save (same as migrations/20261205_save_plate_appearance_rpc.sql)
+-- Atomic plate appearance save: the PA row and its pitch log are inserted in one
+-- transaction, so a dropped connection can never leave a PA without its pitches.
+--
+-- Called from the app via supabase.rpc('save_plate_appearance', { p_pa, p_pitches }).
+-- Until this migration is applied the app falls back to the old two-step insert.
+--
+-- SECURITY INVOKER: row level security on plate_appearances / pitch_events still applies.
+
+create or replace function public.save_plate_appearance(p_pa jsonb, p_pitches jsonb default '[]'::jsonb)
+returns public.plate_appearances
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_cols text;
+  v_pa public.plate_appearances;
+begin
+  -- Insert only the columns the caller sent, so column defaults (id, created_at,
+  -- rbi, runs arrays, ...) still apply. Keys are checked against the real table.
+  select string_agg(quote_ident(k), ', ')
+    into v_cols
+    from jsonb_object_keys(p_pa) as k
+   where k not in ('id', 'created_at')
+     and exists (
+       select 1
+         from information_schema.columns c
+        where c.table_schema = 'public'
+          and c.table_name = 'plate_appearances'
+          and c.column_name = k
+     );
+
+  if v_cols is null then
+    raise exception 'save_plate_appearance: no plate appearance fields supplied';
+  end if;
+
+  execute format(
+    'insert into public.plate_appearances (%1$s)
+     select %1$s from jsonb_populate_record(null::public.plate_appearances, $1)
+     returning *',
+    v_cols
+  )
+  using p_pa
+  into v_pa;
+
+  if p_pitches is not null and jsonb_array_length(p_pitches) > 0 then
+    insert into public.pitch_events (pa_id, pitch_index, balls_before, strikes_before, outcome, pitch_type)
+    select v_pa.id,
+           (e->>'pitch_index')::int,
+           (e->>'balls_before')::int,
+           (e->>'strikes_before')::int,
+           e->>'outcome',
+           nullif(e->>'pitch_type', '')
+      from jsonb_array_elements(p_pitches) as e;
+  end if;
+
+  return v_pa;
+end;
+$$;
+
+revoke all on function public.save_plate_appearance(jsonb, jsonb) from public;
+grant execute on function public.save_plate_appearance(jsonb, jsonb) to authenticated, anon;

@@ -344,11 +344,19 @@ export function RecordSubstitutionModal({
   const [saving, setSaving] = useState(false);
   const [sessionUnavailableBySide, setSessionUnavailableBySide] = useState(emptyUnavailableBySide);
 
-  useEffect(() => {
-    if (!open) return;
-    setSide(defaultSide);
-    setSessionUnavailableBySide(setsFromUnavailableBySide(unavailableBySide));
-  }, [open, defaultSide, unavailableBySide]);
+  // Reset on open (or when the parent's unavailable list changes). Content-keyed so an
+  // unrelated Record re-render never wipes the substitution in progress.
+  const openKey = open
+    ? `${defaultSide}|${unavailableBySide.away.join(",")}|${unavailableBySide.home.join(",")}`
+    : null;
+  const [prevOpenKey, setPrevOpenKey] = useState<string | null>(null);
+  if (openKey !== prevOpenKey) {
+    setPrevOpenKey(openKey);
+    if (openKey != null) {
+      setSide(defaultSide);
+      setSessionUnavailableBySide(setsFromUnavailableBySide(unavailableBySide));
+    }
+  }
 
   const sessionUnavailable = sessionUnavailableBySide[side];
 
@@ -370,12 +378,19 @@ export function RecordSubstitutionModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    const src = side === "away" ? awayLineup : homeLineup;
-    setLineup(lineupToSlotsState(src.order, src.positionByPlayerId, playerMap));
-    setPositionError(null);
-  }, [open, side, awayLineup, homeLineup, playerMap]);
+  // Load the chosen side's lineup when opened / side switched / that lineup really changes.
+  const sideLineup = side === "away" ? awayLineup : homeLineup;
+  const lineupKey = open
+    ? `${side}|${sideLineup.order.map((id) => `${id}:${sideLineup.positionByPlayerId[id] ?? ""}`).join(",")}|${playerMap.size}`
+    : null;
+  const [prevLineupKey, setPrevLineupKey] = useState<string | null>(null);
+  if (lineupKey !== prevLineupKey) {
+    setPrevLineupKey(lineupKey);
+    if (lineupKey != null) {
+      setLineup(lineupToSlotsState(sideLineup.order, sideLineup.positionByPlayerId, playerMap));
+      setPositionError(null);
+    }
+  }
 
   const pool = useMemo(
     () =>

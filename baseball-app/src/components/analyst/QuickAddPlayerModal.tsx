@@ -72,18 +72,24 @@ export function QuickAddPlayerModal({
   const defaultSlot = useMemo(() => firstEmptyLineupSlot(lineupOrder), [lineupOrder]);
   const maxSlot = useMemo(() => maxSelectableLineupSlot(lineupOrder), [lineupOrder]);
 
-  useEffect(() => {
-    if (!open) return;
-    setName("");
-    setJersey("");
-    setBats("");
-    setThrows("");
-    setPositions(["DH"]);
-    setPrimaryPosition("DH");
-    setLineupSlot(firstEmptyLineupSlot(lineupOrder));
-    setSaving(false);
-    setError(null);
-  }, [open, teamLabel, lineupOrder]);
+  // Fresh form each time the modal opens (adjust state during render, not in an effect).
+  // Keyed on open + team only: lineup updates while typing must not wipe the form.
+  const resetKey = open ? teamLabel : null;
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(null);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (resetKey != null) {
+      setName("");
+      setJersey("");
+      setBats("");
+      setThrows("");
+      setPositions(["DH"]);
+      setPrimaryPosition("DH");
+      setLineupSlot(firstEmptyLineupSlot(lineupOrder));
+      setSaving(false);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;

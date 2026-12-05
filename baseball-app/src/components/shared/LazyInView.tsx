@@ -18,10 +18,8 @@ export function LazyInView({
   const [visible, setVisible] = useState(forceShow);
 
   useEffect(() => {
-    if (forceShow) {
-      setVisible(true);
-      return;
-    }
+    // `forceShow` is handled in render; only observe when we still need to reveal.
+    if (forceShow) return;
     const node = ref.current;
     if (!node || visible) return;
     const observer = new IntersectionObserver(

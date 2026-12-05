@@ -15,8 +15,6 @@ import {
 import { formatBatterGameStatLine } from "@/lib/format/batterGameLine";
 import { pitchTrackerAbbrev } from "@/lib/pitchTrackerUi";
 import {
-  batterBatsByIdFromPlayers,
-  indexPasByPlayerId,
   platoonPitchMixDistributions,
 } from "@/lib/compute/gamePasIndexes";
 import type { Bats, PitchEvent, PitchTrackerPitchType, PlateAppearance, Player } from "@/lib/types";

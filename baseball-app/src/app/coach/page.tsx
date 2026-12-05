@@ -9,7 +9,7 @@ import {
   getPitchingStatsForPlayers,
   getPitchingStatsForPitcherVsOurClub,
 } from "@/lib/db/queries";
-import type { Game, PitchingStats, PlateAppearance } from "@/lib/types";
+import type { PitchingStats, PlateAppearance } from "@/lib/types";
 import { battingStatsFromPAs } from "@/lib/compute/battingStats";
 import { trendFromRecentPAs, TREND_RECENT_PA_COUNT } from "@/lib/compute/trends";
 import { platoonFromSplits } from "@/lib/compute/platoon";
