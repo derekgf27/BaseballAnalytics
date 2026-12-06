@@ -50,23 +50,6 @@ export const RESULT_ADDS_ONE_OUT = new Set<PAResult>([
 
 export const RESULT_ALLOWS_OPTIONAL_ERROR_ON_HIT = new Set<PAResult>(["single", "double", "triple"]);
 
-export const PLAY_PRESETS = [
-  "4-3",
-  "6-3",
-  "5-3",
-  "3-1",
-  "1-3",
-  "6-4-3",
-  "4-6-3",
-  "5-4-3",
-  "F7",
-  "F8",
-  "F9",
-  "3U",
-  "K",
-  "ꓘ",
-];
-
 export const PLAY_ABBREVIATIONS: Record<string, string> = {
   dp: "6-4-3",
   "4-6-3": "4-6-3",

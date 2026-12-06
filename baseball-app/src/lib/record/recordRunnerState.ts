@@ -1,4 +1,5 @@
 import type { BaseState, PAResult } from "@/lib/types";
+import { RESULT_ADDS_ONE_OUT } from "@/lib/record/recordPageConstants";
 
 export function normBaseStateBits(baseState: BaseState): string {
   return String(baseState)
@@ -218,4 +219,30 @@ export function occupiedRunnerIdsFromForm(
   if (b[1] === "1" && runner2b) out.push(runner2b);
   if (b[2] === "1" && runner3b) out.push(runner3b);
   return out;
+}
+
+/** What the bases and outs will look like once this plate appearance is saved. */
+export type PlayPreview =
+  | { sideRetired: true; outs: 3 }
+  | { sideRetired: false; outs: number; runners: [string | null, string | null, string | null] };
+
+/**
+ * Preview of the save: same runner and out rules the Record page applies on Save PA
+ * (`getRunnerIdsAfterResult`, then scorers removed; GIDP +2 outs, other outs +1).
+ */
+export function previewAfterPlay(args: {
+  runners: [string | null, string | null, string | null];
+  batterId: string;
+  result: PAResult;
+  baseStateBefore: BaseState;
+  rbi: number;
+  scorerIds: string[];
+  outsBefore: number;
+}): PlayPreview {
+  const { runners, batterId, result, baseStateBefore, rbi, scorerIds, outsBefore } = args;
+  const addedOuts = result === "gidp" ? 2 : RESULT_ADDS_ONE_OUT.has(result) ? 1 : 0;
+  const outs = outsBefore + addedOuts;
+  if (outs >= 3) return { sideRetired: true, outs: 3 };
+  const after = getRunnerIdsAfterResult(runners[0], runners[1], runners[2], batterId, result, baseStateBefore, rbi);
+  return { sideRetired: false, outs, runners: clearScoredRunnersFromSlots(after[0], after[1], after[2], scorerIds) };
 }

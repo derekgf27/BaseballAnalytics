@@ -9,9 +9,9 @@ import type { BaseState } from "@/lib/types";
 
 const BASE_LABELS = ["1st", "2nd", "3rd"] as const;
 
-const VIEW_BOX = "0 0 300 300";
+const VIEW_BOX = "0 0 300 290";
 /** Diamond (rotated square) side length — room for tap targets + name text */
-const BASE_SIZE = 98;
+const BASE_SIZE = 80;
 
 // Base centers [x, y]: 2nd top, 1st right, 3rd left (diamond layout), scaled for VIEW_BOX
 const SECOND = [150, 78];
@@ -19,6 +19,8 @@ const FIRST = [232, 162];
 const THIRD = [70, 162];
 
 const BASE_POSITIONS = [FIRST, SECOND, THIRD]; // index 0=1st, 1=2nd, 2=3rd
+const HOME = [150, 248];
+const BASE_SHORT = ["1B", "2B", "3B"] as const;
 
 export type RunnerOption = { id: string; name: string; jersey?: string | null };
 
@@ -67,7 +69,7 @@ function SvgRunnerNameLabel({
         textAnchor="middle"
         dominantBaseline="middle"
         fill="var(--accent-fg)"
-        fontSize="22"
+        fontSize="19"
         fontWeight="800"
       >
         {lastName}
@@ -79,7 +81,7 @@ function SvgRunnerNameLabel({
           textAnchor="middle"
           dominantBaseline="middle"
           fill="var(--accent-fg)"
-          fontSize="24"
+          fontSize="19"
           fontWeight="800"
         >
           #{jersey}
@@ -226,14 +228,13 @@ export function BaseStateSelector({
       aria-label="Runners on base (diamond)"
     >
       {runnerTracking && moveFromBase != null && movingRunnerLabel ? (
-        <p className="mb-1.5 text-[10px] leading-snug text-[var(--accent)]">
+        <p className="mb-1.5 text-xs leading-snug text-[var(--accent)]">
           Moving <span className="font-semibold">{movingRunnerLabel}</span> — tap another base (tap
           same base to cancel)
         </p>
       ) : runnerTracking ? (
-        <p className="mb-1.5 text-[10px] leading-snug text-[var(--text-muted)]">
-          Tap diamond to move · double-tap diamond or tap name below to remove · empty base adds a
-          runner
+        <p className="mb-1.5 text-xs leading-snug text-[var(--text-muted)]">
+          Tap an empty base to add a runner. Tap a runner, then a base, to move them.
         </p>
       ) : null}
 
@@ -243,6 +244,20 @@ export function BaseStateSelector({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
+        <polygon
+          points={[HOME, FIRST, SECOND, THIRD].map(([x, y]) => `${x},${y}`).join(" ")}
+          stroke="var(--border)"
+          strokeWidth={3}
+          className="pointer-events-none"
+        />
+        <polygon
+          points={`${HOME[0]! - 14},${HOME[1]! - 10} ${HOME[0]! + 14},${HOME[1]! - 10} ${HOME[0]! + 14},${HOME[1]! + 4} ${HOME[0]},${HOME[1]! + 16} ${HOME[0]! - 14},${HOME[1]! + 4}`}
+          fill="var(--bg-input)"
+          stroke="var(--text-muted)"
+          strokeWidth={2}
+          className="pointer-events-none"
+          aria-hidden
+        />
         {BASE_POSITIONS.map(([x, y], baseIdx) => {
           const hasRunner = bits[baseIdx];
           const half = BASE_SIZE / 2;
@@ -276,7 +291,7 @@ export function BaseStateSelector({
                 y={y - half}
                 width={BASE_SIZE}
                 height={BASE_SIZE}
-                fill={hasRunner ? "var(--accent)" : isMoveTarget ? "var(--accent-dim)" : "#fafafa"}
+                fill={hasRunner ? "var(--accent)" : isMoveTarget ? "var(--accent-dim)" : "var(--bg-input)"}
                 stroke={
                   isMoveSource
                     ? "var(--accent)"
@@ -284,12 +299,26 @@ export function BaseStateSelector({
                       ? "var(--accent)"
                       : hasRunner
                         ? "var(--accent)"
-                        : "#e8e0d0"
+                        : "var(--text-muted)"
                 }
                 strokeWidth={isMoveSource ? 4 : isMoveTarget ? 3 : 2}
                 strokeDasharray={isMoveTarget && !hasRunner ? "6 4" : undefined}
                 transform={`rotate(45 ${x} ${y})`}
               />
+              {!hasRunner ? (
+                <text
+                  x={x}
+                  y={y}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fill="var(--text-muted)"
+                  fontSize="18"
+                  fontWeight="700"
+                  className="pointer-events-none select-none"
+                >
+                  {BASE_SHORT[baseIdx]}
+                </text>
+              ) : null}
               {hasRunner && runnerId ? (
                 <SvgRunnerNameLabel
                   x={x}
@@ -341,7 +370,7 @@ export function BaseStateSelector({
             return (
               <div key={baseIdx} className="flex min-w-0 w-full flex-col items-stretch gap-1.5">
                 <div className="min-w-0">
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                     {BASE_LABELS[baseIdx]}
                   </span>
                   <button
