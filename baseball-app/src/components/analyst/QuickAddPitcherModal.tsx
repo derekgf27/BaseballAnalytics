@@ -214,7 +214,7 @@ export function QuickAddPitcherModal({
             <button
               type="submit"
               disabled={saving}
-              className="font-orbitron rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--bg-base)] transition hover:opacity-95 disabled:opacity-50"
+              className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--bg-base)] transition hover:opacity-95 disabled:opacity-50"
             >
               {saving ? "Adding…" : "Add & select"}
             </button>

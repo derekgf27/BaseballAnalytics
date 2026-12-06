@@ -38,6 +38,7 @@ import {
 } from "@/lib/playerRoster";
 import type { Player, PlayerRosterStatus } from "@/lib/types";
 import { isTypingInFormField } from "@/lib/record/recordKeyboard";
+import { Users } from "lucide-react";
 
 const POSITION_OPTIONS = ROSTER_POSITION_CODES;
 
@@ -408,7 +409,7 @@ export function RosterPageClient({
                 setShowAddForm(true);
                 setEditingPlayer(null);
               }}
-              className="font-orbitron shrink-0 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
+              className="shrink-0 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
               title="Add player (A)"
             >
               Add player
@@ -559,7 +560,7 @@ export function RosterPageClient({
 
       {playersToShow.length === 0 ? (
         <div className="card-tech rounded-lg border-dashed p-8 text-center">
-          <span className="text-4xl opacity-60">👤</span>
+          <Users className="mx-auto h-10 w-10 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden />
           <h2 className="mt-4 font-semibold text-white">
             {opponentFilterKey ? "No players on this opponent roster yet" : "No players yet"}
           </h2>
@@ -997,7 +998,7 @@ function PlayerForm({
           ref={submitRef}
           type="submit"
           disabled={saving}
-          className="font-orbitron rounded-lg bg-[var(--accent)] px-6 py-2.5 text-base font-semibold tracking-wide text-[var(--accent-fg)] shadow-[var(--shadow-accent-sm)] transition hover:opacity-95 disabled:opacity-50"
+          className="rounded-lg bg-[var(--accent)] px-6 py-2.5 text-base font-semibold tracking-wide text-[var(--accent-fg)] shadow-[var(--shadow-accent-sm)] transition hover:opacity-95 disabled:opacity-50"
         >
           {saving ? "Saving…" : isEditing ? "Update player" : "Add player"}
         </button>

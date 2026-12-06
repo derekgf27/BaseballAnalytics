@@ -68,9 +68,9 @@ function PreGameReportSkeleton() {
 }
 
 const btnPrimary =
-  "font-orbitron inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--accent-fg)] shadow-[var(--shadow-accent-lg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--accent-fg)] shadow-[var(--shadow-accent-lg)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
 const btnSecondary =
-  "font-orbitron inline-flex min-h-[44px] items-center justify-center rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--text)] transition hover:border-[var(--accent)]/60 hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-[44px] items-center justify-center rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--text)] transition hover:border-[var(--accent)]/60 hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 type HubTab = "pregame" | "postgame" | "players" | "trends";
 
@@ -391,7 +391,7 @@ export function ReportsHubClient({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`font-orbitron min-h-[44px] shrink-0 rounded-lg border-2 px-4 py-2 text-sm font-semibold tracking-wide transition ${
+              className={`min-h-[44px] shrink-0 rounded-lg border-2 px-4 py-2 text-sm font-semibold tracking-wide transition ${
                 active
                   ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent)] shadow-[var(--shadow-accent-md)]"
                   : "border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--accent)]/45 hover:text-[var(--text)]"

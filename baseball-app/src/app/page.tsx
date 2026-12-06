@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight, Check, ChartColumn, ClipboardList, UserCog, type LucideIcon } from "lucide-react";
 import {
   canSeeAdminPortal,
   canSeeAnalystPortal,
@@ -8,15 +9,59 @@ import { isAuthEnforced } from "@/lib/auth/flags";
 import { getSessionWithRole } from "@/lib/auth/session";
 import { SidebarAuthSession } from "@/components/auth/SidebarAuthSession";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { BaseballMark } from "@/components/shared/BaseballMark";
 import { APP_NAME, APP_TAGLINE } from "@/lib/appBrand";
 import { DemoTourPanel } from "@/components/demo/DemoTourPanel";
+
+type Portal = {
+  key: "analyst" | "coach" | "admin";
+  href: string;
+  title: string;
+  icon: LucideIcon;
+  summary: string;
+  features: string[];
+  ring: string;
+};
+
+const PORTALS: Portal[] = [
+  {
+    key: "analyst",
+    href: "/analyst",
+    title: "Analyst",
+    icon: ChartColumn,
+    summary: "Score games and dig into the numbers.",
+    features: ["Record games pitch by pitch", "Build lineups and manage the roster", "Stats, charts and scouting reports"],
+    ring: "focus-visible:ring-[var(--accent)]",
+  },
+  {
+    key: "coach",
+    href: "/coach",
+    title: "Coach",
+    icon: ClipboardList,
+    summary: "Everything you need in the dugout.",
+    features: ["Today's lineup and matchups", "Live pitch tracker for the iPad", "Player cards and hot/cold trends"],
+    ring: "focus-visible:ring-[var(--accent-coach)]",
+  },
+  {
+    key: "admin",
+    href: "/admin/users",
+    title: "Admin",
+    icon: UserCog,
+    summary: "Accounts and access.",
+    features: ["Add and remove users", "Assign analyst, coach or admin roles"],
+    ring: "focus-visible:ring-violet-500",
+  },
+];
 
 export default async function Home() {
   const authOn = isAuthEnforced();
   const session = authOn ? await getSessionWithRole() : null;
-  const showAnalyst = !authOn || canSeeAnalystPortal(session?.role ?? null);
-  const showCoach = !authOn || canSeeCoachPortal(session?.role ?? null);
-  const showAdmin = authOn && canSeeAdminPortal(session?.role ?? null);
+  const visible = {
+    analyst: !authOn || canSeeAnalystPortal(session?.role ?? null),
+    coach: !authOn || canSeeCoachPortal(session?.role ?? null),
+    admin: authOn && canSeeAdminPortal(session?.role ?? null),
+  };
+  const portals = PORTALS.filter((p) => visible[p.key]);
 
   return (
     <div className="home-page flex min-h-screen flex-col bg-[var(--bg-base)]">
@@ -25,86 +70,62 @@ export default async function Home() {
         {authOn && session ? <SidebarAuthSession variant="bar" /> : null}
       </div>
 
-      <header className="shrink-0 py-8 text-center sm:py-10">
-        <div
-          className="home-icon-pulse inline-flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[var(--accent)]/40 bg-[var(--bg-card)] text-2xl shadow-[0_0_24px_var(--accent)]"
-          aria-hidden
-        >
-          ⚾
+      <header className="shrink-0 px-4 pb-8 pt-10 text-center sm:pt-16">
+        <div className="home-icon-pulse inline-flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[var(--accent)]/40 bg-[var(--bg-card)] text-[var(--accent)] shadow-[0_0_24px_var(--accent)]">
+          <BaseballMark className="h-8 w-8" />
         </div>
-        <h1 className="home-title-glow mt-4 text-3xl font-semibold normal-case text-[var(--text)]">
+        <h1 className="home-title-glow mt-5 text-3xl font-semibold normal-case text-[var(--text)] sm:text-4xl">
           {APP_NAME}
         </h1>
-        <p className="mt-1 text-sm tracking-wide text-[var(--text-muted)]">
-          {APP_TAGLINE}
-        </p>
+        <p className="mt-2 text-sm text-[var(--text-muted)] sm:text-base">{APP_TAGLINE}</p>
       </header>
 
       <DemoTourPanel />
 
       <nav
-        className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-8 sm:flex-row sm:flex-wrap sm:items-stretch sm:justify-center sm:gap-6"
-        aria-label="Select mode"
+        aria-label="Choose a portal"
+        className={`mx-auto grid w-full gap-4 px-4 pb-12 sm:gap-6 ${
+          portals.length >= 3 ? "max-w-5xl md:grid-cols-3" : "max-w-3xl sm:grid-cols-2"
+        }`}
       >
-        {showAnalyst ? (
+        {portals.map(({ key, href, title, icon: Icon, summary, features, ring }) => (
           <Link
-            href="/analyst"
-            className="home-mode-pane home-mode-pane-analyst group relative flex min-h-[40vh] flex-1 flex-col items-center justify-center gap-3 rounded-xl px-6 py-12 transition sm:min-h-[36vh] sm:max-w-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--bg-base)]"
+            key={key}
+            href={href}
+            className={`home-mode-pane home-mode-pane-${key} group flex flex-col rounded-xl p-6 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-base)] ${ring}`}
           >
-            <span className="text-4xl sm:text-5xl" aria-hidden>
-              📊
-            </span>
-            <span className="font-orbitron text-xl font-semibold uppercase tracking-wider text-[var(--text)] sm:text-2xl">
-              Analyst
-            </span>
-            <p className="max-w-[260px] text-center text-sm text-[var(--text-muted)]">
-              Log games, manage players, view charts and overrides.
-            </p>
-            <span className="home-mode-pane-enter mt-1 text-xs font-medium uppercase tracking-wider text-[var(--accent)] opacity-0 transition group-hover:opacity-100">
-              Enter →
+            <div className="flex items-center gap-3">
+              <span
+                className={`home-mode-pane-enter home-mode-pane-enter--${key} flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-current/30 bg-current/10`}
+                aria-hidden
+              >
+                <Icon className="h-6 w-6" strokeWidth={1.75} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-orbitron text-xl font-semibold uppercase tracking-wider text-[var(--text)]">{title}</h2>
+                <p className="text-sm text-[var(--text-muted)]">{summary}</p>
+              </div>
+            </div>
+            <ul className="mt-5 flex-1 space-y-2 text-sm text-[var(--text)]">
+              {features.map((f) => (
+                <li key={f} className="flex items-start gap-2">
+                  <Check
+                    className={`home-mode-pane-enter home-mode-pane-enter--${key} mt-0.5 h-4 w-4 shrink-0`}
+                    strokeWidth={2.5}
+                    aria-hidden
+                  />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <span
+              className={`home-mode-pane-enter home-mode-pane-enter--${key} mt-6 inline-flex items-center gap-1.5 text-sm font-semibold`}
+            >
+              Open {title}
+              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" strokeWidth={2.25} aria-hidden />
             </span>
           </Link>
-        ) : null}
-
-        {showCoach ? (
-          <Link
-            href="/coach"
-            className="home-mode-pane home-mode-pane-coach group relative flex min-h-[40vh] flex-1 flex-col items-center justify-center gap-3 rounded-xl px-6 py-12 transition sm:min-h-[36vh] sm:max-w-md focus:outline-none focus:ring-2 focus:ring-[var(--accent-coach)] focus:ring-offset-2 focus:ring-offset-[var(--bg-base)]"
-          >
-            <span className="text-4xl sm:text-5xl" aria-hidden>
-              👟
-            </span>
-            <span className="font-orbitron text-xl font-semibold uppercase tracking-wider text-[var(--text)] sm:text-2xl">
-              Coach
-            </span>
-            <p className="max-w-[260px] text-center text-sm text-[var(--text-muted)]">
-              Today&apos;s lineup, players, stats, and green lights.
-            </p>
-            <span className="home-mode-pane-enter home-mode-pane-enter--coach mt-1 text-xs font-medium uppercase tracking-wider opacity-0 transition group-hover:opacity-100">
-              Enter →
-            </span>
-          </Link>
-        ) : null}
-
-        {showAdmin ? (
-          <Link
-            href="/admin/users"
-            className="home-mode-pane home-mode-pane-admin group relative flex min-h-[40vh] flex-1 flex-col items-center justify-center gap-3 rounded-xl px-6 py-12 transition sm:min-h-[36vh] sm:max-w-md focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 focus:ring-offset-[var(--bg-base)]"
-          >
-            <span className="text-4xl sm:text-5xl" aria-hidden>
-              🛡️
-            </span>
-            <span className="font-orbitron text-xl font-semibold uppercase tracking-wider text-[var(--text)] sm:text-2xl">
-              Admin
-            </span>
-            <p className="max-w-[260px] text-center text-sm text-[var(--text-muted)]">
-              Manage user accounts, roles, and access.
-            </p>
-            <span className="home-mode-pane-enter home-mode-pane-enter--admin mt-1 text-xs font-medium uppercase tracking-wider opacity-0 transition group-hover:opacity-100">
-              Enter →
-            </span>
-          </Link>
-        ) : null}
+        ))}
       </nav>
     </div>
   );

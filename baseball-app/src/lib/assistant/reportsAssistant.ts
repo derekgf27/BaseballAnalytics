@@ -47,7 +47,7 @@ function buildGeneralWorkflowAnswer(q: string): string | null {
   ) {
     return [
       "Lineups:",
-      "• Analyst → Lineup Construction: drag players into slots 1–9 and save named templates.",
+      "• Analyst → Lineup: drag players into slots 1–9 and save named templates.",
       "• Games: when adding or editing a game you can set your side’s lineup in the lineup modal.",
       "• Coach → Lineup: coach-facing editor for today’s game lineup.",
     ].join("\n");

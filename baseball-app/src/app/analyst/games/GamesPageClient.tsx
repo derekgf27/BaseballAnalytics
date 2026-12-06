@@ -29,6 +29,7 @@ import {
   analystRecordHref,
 } from "@/lib/analystRoutes";
 import { defaultClubTeamNameFromGames } from "@/lib/defaultClubTeamName";
+import { CalendarDays } from "lucide-react";
 
 /** Select value that switches opponent field to free text (tracked-opponents dropdown). */
 const OPP_CUSTOM_SENTINEL = "__custom_opponent__";
@@ -157,7 +158,7 @@ export function GamesPageClient({
           <button
             type="button"
             onClick={() => { setShowAddForm(true); setEditingGame(null); }}
-            className="font-orbitron rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
+            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
           >
             Add game
           </button>
@@ -216,7 +217,7 @@ export function GamesPageClient({
 
       {games.length === 0 ? (
         <div className="card-tech rounded-lg border-dashed p-8 text-center">
-          <span className="text-4xl opacity-60">📅</span>
+          <CalendarDays className="mx-auto h-10 w-10 text-[var(--text-muted)]" strokeWidth={1.5} aria-hidden />
           <h2 className="font-display mt-4 font-semibold text-[var(--text)]">No games yet</h2>
           <p className="mt-2 text-sm text-[var(--text-muted)]">
             {canEdit ? "Use Add game to schedule your first game." : "Connect Supabase to add games."}
@@ -800,7 +801,7 @@ function GameForm({
           <button
             type="submit"
             disabled={saving}
-            className="font-orbitron rounded-lg bg-[var(--accent)] px-6 py-2.5 text-base font-semibold tracking-wide text-[var(--accent-fg)] shadow-[var(--shadow-accent-sm)] transition hover:opacity-95 disabled:opacity-50"
+            className="rounded-lg bg-[var(--accent)] px-6 py-2.5 text-base font-semibold tracking-wide text-[var(--accent-fg)] shadow-[var(--shadow-accent-sm)] transition hover:opacity-95 disabled:opacity-50"
           >
             {saving ? "Saving…" : isEditing ? "Update game" : "Add game"}
           </button>

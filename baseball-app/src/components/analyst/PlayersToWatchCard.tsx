@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { analystPlayerProfileHref } from "@/lib/analystRoutes";
 import type { PlayersToWatchRow } from "@/lib/playersToWatch";
+import { Flame, Snowflake } from "lucide-react";
 
 function CategoryIcon({ category }: { category: PlayersToWatchRow["category"] }) {
   switch (category) {
@@ -10,7 +11,7 @@ function CategoryIcon({ category }: { category: PlayersToWatchRow["category"] })
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--accent-dim)] text-base"
           title="Last 10 PA OPS at or above season"
         >
-          🔥
+          <Flame className="h-4 w-4 text-[var(--accent)]" strokeWidth={2} aria-hidden />
         </span>
       );
     case "cold":
@@ -19,7 +20,7 @@ function CategoryIcon({ category }: { category: PlayersToWatchRow["category"] })
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--bg-elevated)] text-base ring-1 ring-[var(--border)]"
           title="Last 10 PA OPS below season"
         >
-          ❄️
+          <Snowflake className="h-4 w-4 text-sky-400" strokeWidth={2} aria-hidden />
         </span>
       );
   }

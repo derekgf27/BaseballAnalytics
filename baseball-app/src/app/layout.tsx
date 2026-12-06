@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Orbitron, Oswald } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Orbitron } from "next/font/google";
 import { APP_NAME, APP_TAGLINE } from "@/lib/appBrand";
 import { DemoModeBanner } from "@/components/demo/DemoModeBanner";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
@@ -18,13 +18,6 @@ const ibmPlexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
   display: "swap",
   variable: "--font-ibm-plex-mono",
-});
-
-const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  display: "swap",
-  variable: "--font-oswald",
 });
 
 const orbitron = Orbitron({
@@ -61,7 +54,7 @@ export default function RootLayout({
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} ${oswald.variable} ${orbitron.variable}`}
+      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} ${orbitron.variable}`}
     >
       <head>
         <ThemeScript />

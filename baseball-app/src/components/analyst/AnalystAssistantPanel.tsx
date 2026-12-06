@@ -80,7 +80,7 @@ export function AnalystAssistantPanel({
   return (
     <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-orbitron text-base font-semibold text-[var(--text)]">{title}</h2>
+        <h2 className="text-base font-semibold text-[var(--text)]">{title}</h2>
         <span className="rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text)]">
           {badgeLabel}
         </span>
@@ -131,7 +131,7 @@ export function AnalystAssistantPanel({
         <button
           type="submit"
           disabled={loading || !query.trim()}
-          className="font-orbitron inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--bg-base)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--bg-base)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Ask
         </button>

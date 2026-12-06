@@ -63,8 +63,8 @@ export function AuthSessionPanel({
   const showExit = role !== "coach";
 
   return (
-    <div className="sidebar-auth mt-2 shrink-0 border-t border-[var(--border)] p-2">
-      <div className="flex flex-col gap-2 px-1.5 py-2">
+    <div className="sidebar-auth mt-2 shrink-0 border-t border-[var(--border)] pt-2">
+      <div className="flex flex-col gap-0.5 py-1">
         {showExit ? (
           <Link
             href="/"
@@ -80,7 +80,7 @@ export function AuthSessionPanel({
         <ThemeToggle linkClassName={`sidebar-link ${exitClass}`} />
 
         {(role || handle) ? (
-          <div className="sidebar-auth-expanded flex min-w-0 items-center gap-2">
+          <div className="sidebar-auth-expanded mt-1.5 flex min-w-0 items-center gap-2 px-3">
             {role ? (
               <span
                 className={`${roleBadgeClassName(role)} sidebar-auth-badge shrink-0 truncate`}

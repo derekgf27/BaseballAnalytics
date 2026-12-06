@@ -97,7 +97,7 @@ export function OpponentsPageClient({
             setError(null);
             setModalOpen(true);
           }}
-          className="font-orbitron inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
+          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--bg-base)] transition hover:opacity-90"
         >
           Add opponent
         </button>

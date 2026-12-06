@@ -8,7 +8,7 @@ const TOUR_STEPS = [
     detail: "Decision-first game board with recommended lineup, alerts, and matchup bullets.",
   },
   {
-    title: "Coach — Pitch pad",
+    title: "Coach — Pitch tracker",
     href: "/coach/pitch-tracker",
     detail: "Live pitch-type tracker synced with the analyst Record screen.",
   },

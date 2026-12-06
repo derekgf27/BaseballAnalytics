@@ -2,6 +2,7 @@ import Link from "next/link";
 import { defaultHomePathForRole } from "@/lib/auth/roles";
 import { getSessionWithRole } from "@/lib/auth/session";
 import { APP_NAME } from "@/lib/appBrand";
+import { Lock } from "lucide-react";
 
 export const metadata = {
   title: `Access denied · ${APP_NAME}`,
@@ -26,9 +27,7 @@ export default async function ForbiddenPage({
   return (
     <div className="app-shell flex min-h-screen flex-col items-center justify-center px-4 pb-16 pt-8">
       <div className="neo-card w-full max-w-md p-8 text-center">
-        <span className="text-3xl" aria-hidden>
-          🔒
-        </span>
+        <Lock className="mx-auto h-8 w-8 text-[var(--neo-accent)]" strokeWidth={1.75} aria-hidden />
         <h1 className="mt-3 font-display text-2xl font-semibold uppercase tracking-wider text-[var(--neo-text)]">
           Access denied
         </h1>

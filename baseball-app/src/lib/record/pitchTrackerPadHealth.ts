@@ -52,7 +52,7 @@ export function resolvePitchTrackerPadHealthAlert(input: {
   if (input.everConnected && !input.coachPadConnected) {
     return {
       level: "warning",
-      title: "Coach pitch pad disconnected",
+      title: "Coach pitch tracker disconnected",
       detail:
         "The iPad is no longer connected to this game session — coach may have closed Pitch Tracker or lost Wi‑Fi. Have them reopen Coach → Pitch Tracker.",
     };
@@ -61,7 +61,7 @@ export function resolvePitchTrackerPadHealthAlert(input: {
   if (!input.coachPadConnected) {
     return {
       level: "info",
-      title: "Coach pitch pad not connected",
+      title: "Coach pitch tracker not connected",
       detail:
         "No iPad on this session yet. Coach should open Coach → Pitch Tracker and pick this game before logging pitch types.",
     };
@@ -70,6 +70,6 @@ export function resolvePitchTrackerPadHealthAlert(input: {
   return {
     level: "success",
     title: "Connected",
-    detail: "Coach pitch pad is linked and live sync is active.",
+    detail: "Coach pitch tracker is linked and live sync is active.",
   };
 }

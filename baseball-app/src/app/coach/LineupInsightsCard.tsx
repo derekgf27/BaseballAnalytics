@@ -2,6 +2,7 @@
 
 import { Card, CardTitle } from "@/components/ui/Card";
 import type { TodayLineupSlot } from "./CoachTodayClient";
+import { Scale, TrendingUp } from "lucide-react";
 
 const DEFAULT_OPS = 0.7; // neutral when recent stats missing
 
@@ -103,7 +104,7 @@ export function LineupInsightsCard({ recommendedLineup, variant = "default" }: L
       <div className="mt-3 space-y-4">
         {/* 1. Lineup strength */}
         <div className="flex items-center gap-2">
-          <span className="text-base" aria-hidden>📈</span>
+          <TrendingUp className="h-4 w-4 shrink-0 text-[var(--neo-accent)]" strokeWidth={2} aria-hidden />
           <p className={`text-sm ${textMain}`}>
             Projected offensive strength: <span className={`font-semibold ${strengthColor}`}>{strength}</span>
           </p>
@@ -123,7 +124,7 @@ export function LineupInsightsCard({ recommendedLineup, variant = "default" }: L
 
         {/* 3. Platoon balance */}
         <div className="flex items-center gap-2">
-          <span className="text-base" aria-hidden>⚖️</span>
+          <Scale className="h-4 w-4 shrink-0 text-[var(--neo-accent)]" strokeWidth={2} aria-hidden />
           <p className={`text-sm ${textMuted}`}>
             Lineup balance: {rightBats}R / {leftBats}L
           </p>

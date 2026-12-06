@@ -2,6 +2,7 @@
 
 import { fmtDecimalNoLeadingZero } from "@/lib/format";
 import type { TodayLineupSlot } from "./CoachTodayClient";
+import { Flame, Snowflake } from "lucide-react";
 
 function formatAvgLike(value: number): string {
   return fmtDecimalNoLeadingZero(value, 3);
@@ -58,7 +59,8 @@ export function LineupTrendsCard({ recommendedLineup }: LineupTrendsCardProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 sm:divide-x sm:divide-[var(--neo-border)]">
             <div className="min-w-0 border-b border-[var(--neo-border)] sm:border-b-0">
               <div className="border-b border-red-300/40 bg-red-600/30 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-red-100">
-                🔥 Hot now
+                <Flame className="inline h-3.5 w-3.5 -mt-0.5 mr-1" strokeWidth={2.25} aria-hidden />
+                Hot now
               </div>
               {hotPlayers.length > 0 ? (
                 <ul className="space-y-2 p-3">{renderList(hotPlayers, "hot")}</ul>
@@ -69,7 +71,8 @@ export function LineupTrendsCard({ recommendedLineup }: LineupTrendsCardProps) {
 
             <div className="min-w-0">
               <div className="border-b border-sky-200/40 bg-sky-500/30 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-cyan-50">
-                ❄️ Cold now
+                <Snowflake className="inline h-3.5 w-3.5 -mt-0.5 mr-1" strokeWidth={2.25} aria-hidden />
+                Cold now
               </div>
               {coldPlayers.length > 0 ? (
                 <ul className="space-y-2 p-3">{renderList(coldPlayers, "cold")}</ul>

@@ -1,4 +1,4 @@
-# Coach Pitch Pad — Quick Reference
+# Coach Pitch Tracker — Quick Reference
 
 **On defense:** tap the pitch type (FB, SL, etc.) each pitch — **opposing lineup** on the left, **our pitcher's** stats on top.  
 **On offense (we're hitting):** tap **Fastball**, **Off-speed**, or **Breaking ball** — **our lineup** on the left, **opposing pitcher's** stats on top.  
@@ -73,7 +73,7 @@
 
 - Analyst created today’s game and is on **Record** for the same game  
 - iPad on **Wi‑Fi**, **landscape**  
-- Pick the correct game on the pitch pad picker  
+- Pick the correct game on the pitch tracker picker  
 
 ---
 

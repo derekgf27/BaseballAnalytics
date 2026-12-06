@@ -15,7 +15,7 @@ const STATIC_LABELS: Record<string, string> = {
   "compare-players": "Compare players",
   stats: "Stats",
   opponents: "Opponents",
-  lineup: "Lineup Construction",
+  lineup: "Lineup",
   charts: "Charts",
   insights: "Insights",
   record: "Record",

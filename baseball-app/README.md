@@ -91,7 +91,7 @@ When **`AUTH_REQUIRED=true`**, route access is enforced by role in `public.profi
 
 | Role | Access |
 |------|--------|
-| `coach` | `/coach/*` only (stats, matchup, pitch pad, etc.) |
+| `coach` | `/coach/*` only (stats, matchup, pitch tracker, etc.) |
 | `analyst` | Full app including `/analyst/*` and `/reports` |
 | `admin` | Full app (same as analyst; home page shows both portals) |
 

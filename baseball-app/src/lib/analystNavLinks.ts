@@ -2,19 +2,33 @@
  * Analyst sidebar nav — single source of truth for href, label, icon (order matches UI).
  * Used by AnalystNav and AnalystBreadcrumbs so the first breadcrumb matches the sidebar section.
  */
-export type AnalystNavLink = { readonly href: string; readonly label: string; readonly icon: string };
+import {
+  ChartColumn,
+  ChartLine,
+  ClipboardList,
+  Crosshair,
+  FileText,
+  LayoutDashboard,
+  MessageSquare,
+  Scale,
+  Swords,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+export type AnalystNavLink = { readonly href: string; readonly label: string; readonly icon: LucideIcon };
 
 export const ANALYST_NAV_LINKS: readonly AnalystNavLink[] = [
-  { href: "/analyst", label: "Dashboard", icon: "\u{1F4CA}" },
-  { href: "/analyst/games", label: "Games", icon: "\u{1F19A}" },
-  { href: "/analyst/lineup", label: "Lineup Construction", icon: "\u{1F4CB}" },
-  { href: "/analyst/roster", label: "Roster", icon: "\u{1F464}" },
-  { href: "/analyst/opponents", label: "Opponents", icon: "\u{1F3AF}" },
-  { href: "/reports", label: "Reports", icon: "\u{1F4C4}" },
-  { href: "/analyst/stats", label: "Stats", icon: "\u{1F4C8}" },
-  { href: "/analyst/compare-players", label: "Compare players", icon: "\u{2696}\u{FE0F}" },
-  { href: "/analyst/charts", label: "Charts", icon: "\u{1F4C9}" },
-  { href: "/analyst/assistant", label: "Assistant", icon: "\u{1F4AC}" },
+  { href: "/analyst", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/analyst/games", label: "Games", icon: Swords },
+  { href: "/analyst/lineup", label: "Lineup", icon: ClipboardList },
+  { href: "/analyst/roster", label: "Roster", icon: Users },
+  { href: "/analyst/opponents", label: "Opponents", icon: Crosshair },
+  { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/analyst/stats", label: "Stats", icon: ChartLine },
+  { href: "/analyst/compare-players", label: "Compare players", icon: Scale },
+  { href: "/analyst/charts", label: "Charts", icon: ChartColumn },
+  { href: "/analyst/assistant", label: "Assistant", icon: MessageSquare },
 ] as const;
 
 /** Opponent roster uses `/analyst/roster?opponentTeam=…` — treat as Opponents section, not club Roster. */

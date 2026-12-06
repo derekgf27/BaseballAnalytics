@@ -55,7 +55,7 @@ function PitchPadGameCard({
           onClick={() => onSelect(game.id)}
           className="mt-5 flex h-14 w-full items-center justify-center rounded-xl bg-emerald-600 text-lg font-bold text-white transition hover:bg-emerald-500 active:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Open pitch pad
+          Open pitch tracker
         </button>
       </div>
     );
@@ -123,7 +123,7 @@ export function PitchPadGamePicker({
         </div>
 
         <div>
-          <h1 className="font-orbitron text-2xl font-bold tracking-tight">Pitch pad</h1>
+          <h1 className="font-orbitron text-2xl font-bold tracking-tight">Pitch tracker</h1>
           <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
             Pick tonight&apos;s game to start tracking pitches. Batter, count, and outs update live with the
             scorekeeper.
@@ -149,7 +149,7 @@ export function PitchPadGamePicker({
             <p className="text-sm font-medium text-[var(--text)]">No active games yet</p>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
               Ask your analyst to create today&apos;s game in Analyst → Games, then come back here to open the
-              pitch pad.
+              pitch tracker.
             </p>
           </div>
         ) : singleGame && featuredGame ? (

@@ -18,6 +18,7 @@ import type {
   PlayerTrendsSection,
   TeamStoryItem,
 } from "@/lib/insights";
+import { Flame, Target, TriangleAlert } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Layout helpers
@@ -90,7 +91,8 @@ export function ExecutiveSummaryPanel({ summary }: { summary: ExecutiveSummary }
           {summary.biggestPositive ? (
             <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                🔥 Biggest positive
+                <Flame className="inline h-3.5 w-3.5 -mt-0.5 mr-1" strokeWidth={2.25} aria-hidden />
+                Biggest positive
               </p>
               <p className="mt-2 text-sm font-semibold leading-snug text-white">
                 {summary.biggestPositive.headline}
@@ -106,7 +108,8 @@ export function ExecutiveSummaryPanel({ summary }: { summary: ExecutiveSummary }
           {summary.biggestConcern ? (
             <div className="rounded-lg border border-[var(--danger)]/25 bg-[var(--danger-dim)] p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--danger)]">
-                ⚠️ Biggest concern
+                <TriangleAlert className="inline h-3.5 w-3.5 -mt-0.5 mr-1" strokeWidth={2.25} aria-hidden />
+                Biggest concern
               </p>
               <p className="mt-2 text-sm font-semibold leading-snug text-white">
                 {summary.biggestConcern.headline}
@@ -122,7 +125,8 @@ export function ExecutiveSummaryPanel({ summary }: { summary: ExecutiveSummary }
           {summary.immediateRecommendation ? (
             <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-4 sm:col-span-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                🎯 Do this next
+                <Target className="inline h-3.5 w-3.5 -mt-0.5 mr-1" strokeWidth={2.25} aria-hidden />
+                Do this next
               </p>
               <p className="mt-2 text-sm font-semibold leading-snug text-white">
                 {summary.immediateRecommendation}

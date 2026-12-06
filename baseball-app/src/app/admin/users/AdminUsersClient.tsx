@@ -439,7 +439,7 @@ export function AdminUsersClient({
                 ? undefined
                 : "Configure SUPABASE_SERVICE_ROLE_KEY on the server to add users."
             }
-            className="font-orbitron min-h-[44px] rounded-lg border border-violet-500/40 bg-violet-500/15 px-4 text-sm font-semibold tracking-wide text-violet-200 transition hover:border-violet-400/60 hover:bg-violet-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-[44px] rounded-lg border border-violet-500/40 bg-violet-500/15 px-4 text-sm font-semibold tracking-wide text-violet-200 transition hover:border-violet-400/60 hover:bg-violet-500/25 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Add user
           </button>
@@ -507,12 +507,12 @@ export function AdminUsersClient({
               aria-controls="admin-users-filters"
             >
               <span
-                className="font-orbitron text-sm font-semibold uppercase tracking-wide text-violet-200"
+                className="text-sm font-semibold uppercase tracking-wide text-violet-200"
                 aria-hidden
               >
                 {filtersOpen ? "▾" : "▸"}
               </span>
-              <span className="font-orbitron text-sm font-semibold uppercase tracking-wide text-violet-200">
+              <span className="text-sm font-semibold uppercase tracking-wide text-violet-200">
                 Filters
               </span>
               {!filtersOpen ? (
@@ -655,7 +655,7 @@ export function AdminUsersClient({
               <button
                 type="submit"
                 disabled={busy}
-                className="font-orbitron min-h-[44px] rounded-lg bg-violet-500 px-5 text-sm font-semibold tracking-wide text-white transition hover:bg-violet-400 disabled:opacity-50"
+                className="min-h-[44px] rounded-lg bg-violet-500 px-5 text-sm font-semibold tracking-wide text-white transition hover:bg-violet-400 disabled:opacity-50"
               >
                 {busy ? "Creating…" : "Create user"}
               </button>
@@ -723,7 +723,7 @@ export function AdminUsersClient({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="font-orbitron min-h-[44px] rounded-lg bg-violet-500 px-5 text-sm font-semibold tracking-wide text-white transition hover:bg-violet-400 disabled:opacity-50"
+                  className="min-h-[44px] rounded-lg bg-violet-500 px-5 text-sm font-semibold tracking-wide text-white transition hover:bg-violet-400 disabled:opacity-50"
                 >
                   {busy ? "Saving…" : "Save changes"}
                 </button>
@@ -765,7 +765,7 @@ export function AdminUsersClient({
                           <button
                             type="button"
                             onClick={() => setCreateOpen(true)}
-                            className="font-orbitron rounded-lg border border-violet-500/40 bg-violet-500/15 px-4 py-2 text-sm font-semibold tracking-wide text-violet-200 transition hover:bg-violet-500/25"
+                            className="rounded-lg border border-violet-500/40 bg-violet-500/15 px-4 py-2 text-sm font-semibold tracking-wide text-violet-200 transition hover:bg-violet-500/25"
                           >
                             Add your first user
                           </button>

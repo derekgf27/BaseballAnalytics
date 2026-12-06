@@ -35,26 +35,21 @@ function formatEraLike(val: number, hasIp: boolean): string {
   return fmtPitchDecimal(val, 2);
 }
 
-/** Dashboard team-stats rows: even gaps so labels/values line up across wrapped lines. */
+/** Dashboard team-stats group: four tiles per row at every width, so no group wraps. */
 function StatRow({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-sm tabular-nums">
-      {children}
+    <dl className="mt-2 grid grid-cols-4 gap-1.5 tabular-nums sm:gap-2">{children}</dl>
+  );
+}
+
+function StatPair({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-2 sm:px-2.5">
+      <dt className="truncate text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)] sm:text-[11px]">{label}</dt>
+      <dd className="mt-0.5 text-base font-semibold leading-tight text-[var(--accent)]">{value}</dd>
+      {note ? <dd className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">{note}</dd> : null}
     </div>
   );
-}
-
-function StatPair({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <span className="inline-flex min-w-0 items-baseline gap-1.5">
-      <span className="shrink-0 font-semibold text-[var(--text)]">{label}</span>
-      <span className="min-w-[2.75rem] font-semibold text-[var(--accent)] sm:min-w-[3rem]">{value}</span>
-    </span>
-  );
-}
-
-function StatSep() {
-  return <span className="shrink-0 select-none text-[var(--text-muted)]" aria-hidden>|</span>;
 }
 
 /** Opponent label: "vs Team" at home, "@ Team" away. */
@@ -171,7 +166,7 @@ export default async function AnalystDashboard() {
       </div>
 
       {/* Team batting (left) + pitching (right); stacked rows per side */}
-      <div className="card-tech rounded-xl border p-6">
+      <div className="card-tech rounded-xl border p-4 sm:p-6">
         <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-[var(--text)]">
           Team stats
         </h2>
@@ -183,11 +178,8 @@ export default async function AnalystDashboard() {
               </p>
               <StatRow>
                 <StatPair label="AVG" value={teamStats ? formatAvgLike(teamStats.avg) : "—"} />
-                <StatSep />
                 <StatPair label="OBP" value={teamStats ? formatAvgLike(teamStats.obp) : "—"} />
-                <StatSep />
                 <StatPair label="SLG" value={teamStats ? formatAvgLike(teamStats.slg) : "—"} />
-                <StatSep />
                 <StatPair label="OPS" value={teamStats ? formatAvgLike(teamStats.ops) : "—"} />
               </StatRow>
             </div>
@@ -197,9 +189,7 @@ export default async function AnalystDashboard() {
               </p>
               <StatRow>
                 <StatPair label="K%" value={teamStats ? formatPctRate(teamStats.kPct) : "—"} />
-                <StatSep />
                 <StatPair label="BB%" value={teamStats ? formatPctRate(teamStats.bbPct) : "—"} />
-                <StatSep />
                 <StatPair label="P/PA" value={teamStats?.pPa != null ? formatPPa(teamStats.pPa) : "—"} />
               </StatRow>
             </div>
@@ -208,22 +198,17 @@ export default async function AnalystDashboard() {
                 Results
               </p>
               <StatRow>
-                <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                  <span className="shrink-0 font-semibold text-[var(--text)]">RISP</span>
-                  <span className="min-w-[2.75rem] font-semibold text-[var(--accent)] sm:min-w-[3rem]">
-                    {teamStatsRisp != null ? formatAvgLike(teamStatsRisp.avg) : "—"}
-                  </span>
-                  {teamStatsRisp != null && teamStatsRisp.pa != null && teamStatsRisp.pa > 0 && (
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      (<span className="text-[var(--text-muted)]">{teamStatsRisp.h ?? 0} for {teamStatsRisp.ab ?? 0}</span>)
-                    </span>
-                  )}
-                </span>
-                <StatSep />
+                <StatPair
+                  label="RISP"
+                  value={teamStatsRisp != null ? formatAvgLike(teamStatsRisp.avg) : "—"}
+                  note={
+                    teamStatsRisp != null && teamStatsRisp.pa != null && teamStatsRisp.pa > 0
+                      ? `${teamStatsRisp.h ?? 0} for ${teamStatsRisp.ab ?? 0}`
+                      : undefined
+                  }
+                />
                 <StatPair label="RBI" value={teamStats != null ? String(teamStats.rbi ?? 0) : "—"} />
-                <StatSep />
                 <StatPair label="2B" value={teamStats != null ? String(teamStats.double ?? 0) : "—"} />
-                <StatSep />
                 <StatPair label="HR" value={teamStats != null ? String(teamStats.hr ?? 0) : "—"} />
               </StatRow>
             </div>
@@ -239,17 +224,14 @@ export default async function AnalystDashboard() {
                   label="ERA"
                   value={teamPitchingStats ? formatEraLike(teamPitchingStats.era, teamPitchingStats.ip > 0) : "—"}
                 />
-                <StatSep />
                 <StatPair
                   label="WHIP"
                   value={teamPitchingStats ? formatEraLike(teamPitchingStats.whip, teamPitchingStats.ip > 0) : "—"}
                 />
-                <StatSep />
                 <StatPair
                   label="FIP"
                   value={teamPitchingStats ? formatEraLike(teamPitchingStats.fip, teamPitchingStats.ip > 0) : "—"}
                 />
-                <StatSep />
                 <StatPair
                   label="BAA"
                   value={
@@ -266,9 +248,7 @@ export default async function AnalystDashboard() {
               </p>
               <StatRow>
                 <StatPair label="K%" value={teamPitchingStats ? formatPctRate(teamPitchingStats.rates.kPct) : "—"} />
-                <StatSep />
                 <StatPair label="BB%" value={teamPitchingStats ? formatPctRate(teamPitchingStats.rates.bbPct) : "—"} />
-                <StatSep />
                 <StatPair
                   label="Strike%"
                   value={
@@ -288,7 +268,6 @@ export default async function AnalystDashboard() {
                   label="P/PA"
                   value={teamPitchingStats?.rates.pPa != null ? formatPPa(teamPitchingStats.rates.pPa) : "—"}
                 />
-                <StatSep />
                 <StatPair
                   label="FPS%"
                   value={
@@ -308,9 +287,7 @@ export default async function AnalystDashboard() {
               </p>
               <StatRow>
                 <StatPair label="SB" value={teamStats != null ? String(teamStats.sb ?? 0) : "—"} />
-                <StatSep />
                 <StatPair label="CS" value={teamStats != null ? String(teamStats.cs ?? 0) : "—"} />
-                <StatSep />
                 <StatPair label="SB%" value={teamStats?.sbPct != null ? formatPctRate(teamStats.sbPct) : "—"} />
               </StatRow>
             </div>

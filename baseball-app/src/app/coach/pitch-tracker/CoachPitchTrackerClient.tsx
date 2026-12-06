@@ -1615,7 +1615,7 @@ function CoachPitchPad({
       {showLandscapeTip ? (
         <div className="pitch-pad-banner-success flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
           <p className="min-w-0 flex-1 text-xs leading-snug sm:text-sm">
-            This pitch pad is laid out for <strong className="font-semibold">iPad landscape</strong> — rotate for the widest matchup + sequence columns.
+            The pitch tracker is laid out for <strong className="font-semibold">iPad landscape</strong> — rotate for the widest matchup + sequence columns.
           </p>
           <button
             type="button"
@@ -2351,7 +2351,7 @@ export default function CoachPitchTrackerClient({
   if (resolving) {
     return (
       <div className="coach-pitch-pad flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-[var(--bg-base)] px-4 text-center">
-        <p className="text-[var(--text-muted)]">Loading pitch pad…</p>
+        <p className="text-[var(--text-muted)]">Loading pitch tracker…</p>
         {resolveError ? <p className="max-w-md text-sm text-[var(--danger)]">{resolveError}</p> : null}
       </div>
     );

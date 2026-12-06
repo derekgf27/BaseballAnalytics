@@ -531,6 +531,7 @@ export default function LineupConstructionClient({
               <PlayerPoolDropZone className="min-h-0 flex-1">
                 <AvailablePlayerGrid
                   players={sortedAvailablePlayers}
+                  rosterEmpty={initialPlayers.length === 0}
                   onAddPlayer={placePlayerInFirstOpenSlot}
                 />
               </PlayerPoolDropZone>

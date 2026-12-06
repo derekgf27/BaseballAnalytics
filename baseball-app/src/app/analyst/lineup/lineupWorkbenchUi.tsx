@@ -2,6 +2,7 @@
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { BattingStats, Player } from "@/lib/types";
 import type { LineupAggregateRates } from "@/lib/compute/battingStats";
 import { fmtDecimalNoLeadingZero, formatPPa } from "@/lib/format";
@@ -120,7 +121,7 @@ export function LineupCollectiveStatsBar({
       }
     >
       <div className="flex flex-col gap-2">
-        <p className="font-display text-sm font-semibold uppercase tracking-wider text-[var(--neo-accent)] md:text-base">
+        <p className="section-label">
           Lineup stats
         </p>
         {lineupQuality == null ? (
@@ -184,19 +185,32 @@ function DraggablePoolChip({
 
 export function AvailablePlayerGrid({
   players,
+  rosterEmpty,
   onAddPlayer,
 }: {
   players: Player[];
+  /** No players on the roster at all (as opposed to everyone already in the lineup). */
+  rosterEmpty: boolean;
   onAddPlayer: (player: Player) => void;
 }) {
+  const inCoachPortal = usePathname().startsWith("/coach");
   if (players.length === 0) {
+    if (rosterEmpty) {
+      return (
+        <p className="px-2 text-center text-[11px] text-[var(--neo-text-muted)]">
+          No players on the roster yet.{" "}
+          {inCoachPortal ? (
+            "Ask your analyst to add them."
+          ) : (
+            <Link href="/analyst/roster" className="text-[var(--neo-accent)] hover:underline">
+              Add players in Roster
+            </Link>
+          )}
+        </p>
+      );
+    }
     return (
-      <p className="text-center text-[11px] text-[var(--neo-text-muted)]">
-        All players are in the lineup.{" "}
-        <Link href="/analyst/roster" className="text-[var(--neo-accent)] hover:underline">
-          Roster
-        </Link>
-      </p>
+      <p className="px-2 text-center text-[11px] text-[var(--neo-text-muted)]">All players are in the lineup.</p>
     );
   }
 
