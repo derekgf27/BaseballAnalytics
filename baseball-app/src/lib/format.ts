@@ -31,3 +31,26 @@ export function fmtPitchDecimal(n: number, decimals: number): string {
 export function formatPPa(n: number): string {
   return fmtDecimalNoLeadingZero(n, 2);
 }
+
+const shortGameDateFormatter = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+/** `2026-12-12` → "Sat, Dec 12". Game dates have no time zone, so format them as UTC calendar days. */
+export function formatShortGameDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  return shortGameDateFormatter.format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** `19:05:00` → "7:05 PM"; null for a missing or malformed time. */
+export function formatGameTime(time: string | null | undefined): string | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(time ?? "");
+  if (!match) return null;
+  const h = Number(match[1]);
+  if (h > 23) return null;
+  return `${h % 12 === 0 ? 12 : h % 12}:${match[2]} ${h < 12 ? "AM" : "PM"}`;
+}

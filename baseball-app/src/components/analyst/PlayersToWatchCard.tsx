@@ -96,9 +96,9 @@ export function PlayersToWatchCard({
   isPreview?: boolean;
 }) {
   return (
-    <div className="card-tech flex min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-card)]">
+    <div className="card-tech flex min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-card)]">
       <div className="border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3">
-        <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+        <h2 className="section-label">
           Players to watch
         </h2>
         <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Season → last 10 PA</p>
