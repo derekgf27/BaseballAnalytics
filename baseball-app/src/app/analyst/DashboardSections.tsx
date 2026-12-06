@@ -3,7 +3,12 @@ import type { ReactNode } from "react";
 import { ArrowRight, CalendarPlus, Check, ClipboardList, PlayCircle } from "lucide-react";
 import { analystGameReviewHref, analystLineupHref, analystRecordHref } from "@/lib/analystRoutes";
 import { formatGameTime, formatShortGameDate } from "@/lib/format";
-import { opponentLabel, type ScoredGame, type SeasonSummary } from "@/lib/dashboard/seasonSummary";
+import {
+  opponentLabel,
+  SMALL_SAMPLE_GAMES,
+  type ScoredGame,
+  type SeasonSummary,
+} from "@/lib/dashboard/seasonSummary";
 import type { Game } from "@/lib/types";
 
 const CARD = "card-tech rounded-xl border p-5";
@@ -110,12 +115,27 @@ export function SeasonCard({ summary }: { summary: SeasonSummary }) {
   const record = decided > 0 ? (ties > 0 ? `${wins}–${losses}–${ties}` : `${wins}–${losses}`) : "—";
   const perGame = (v: number | null) => (v != null ? v.toFixed(1) : "—");
   const diff = summary.runDifferential;
+  const expected = summary.expected;
   return (
     <section className={CARD}>
       <CardHeader title="Season" />
-      <p className="font-display text-4xl font-semibold tabular-nums text-[var(--text)]">{record}</p>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="font-display text-4xl font-semibold tabular-nums text-[var(--text)]">{record}</p>
+        {expected ? (
+          <p
+            className="text-sm text-[var(--text-muted)]"
+            title="Pythagorean record: the wins and losses your runs scored and allowed point to. A big gap from the actual record usually means close-game luck."
+          >
+            Expected{" "}
+            <span className="font-mono font-semibold tabular-nums text-[var(--text)]">
+              {expected.wins}–{expected.losses}
+            </span>
+          </p>
+        ) : null}
+      </div>
       <p className="mt-1 text-xs text-[var(--text-muted)]">
         {decided === 0 ? "No finished games yet" : `${decided} game${decided === 1 ? "" : "s"} played`}
+        {decided > 0 && decided < SMALL_SAMPLE_GAMES ? " · small sample" : ""}
       </p>
       <dl className="mt-4 grid grid-cols-4 gap-3">
         <SeasonFigure label="Runs/G" value={perGame(summary.runsForPerGame)} />
