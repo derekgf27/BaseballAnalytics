@@ -17,22 +17,17 @@ import { pasOurTeamBatting } from "@/lib/reports/postGameSnapshot";
 import type { Bats, Game, PitchEvent, PitchingStats, PlateAppearance } from "@/lib/types";
 import {
   buildActionCenter,
-  buildAlertsFeed,
   buildExecutiveSummary,
   buildPitchCenter,
   buildPlayerTrendsSection,
-  buildTeamStory,
   EMPTY_ACTION_CENTER,
   EMPTY_EXECUTIVE,
   EMPTY_PITCH_CENTER,
   EMPTY_PLAYER_TRENDS,
   type ActionCenter,
-  type DrillDownData,
   type ExecutiveSummary,
   type PitchIntelligenceCenter,
   type PlayerTrendsSection,
-  type TeamStoryItem,
-  type AlertFeedItem,
 } from "./commandCenter";
 import type { InsightsContext } from "./context";
 import { clubBatterIds, clubPitcherIds } from "./context";
@@ -61,6 +56,10 @@ export const INSIGHTS_DASHBOARD_CONFIG = {
   playerPctPointThreshold: 8,
   /** OPS delta vs season baseline to flag hot/cold */
   playerOpsDeltaThreshold: 0.1,
+  /** A hitter is only "cold" when recent OPS is below this, however far it dropped from season */
+  playerColdMaxOps: 0.75,
+  /** A hitter is only "hot" when recent OPS is at least this, however far it rose from season */
+  playerHotMinOps: 0.7,
   /** Max briefing bullets */
   briefingMax: 6,
   /** Max players per hot/cold card */
@@ -236,9 +235,6 @@ export type InsightsDashboard = {
   kpis: KpiCard[];
   playerTrends: PlayerTrendsSection;
   pitchCenter: PitchIntelligenceCenter;
-  teamStory: TeamStoryItem[];
-  alertsFeed: AlertFeedItem[];
-  drillDown: DrillDownData;
   meta: { gameCount: number; paCount: number };
 };
 
@@ -441,6 +437,15 @@ function primaryLineForTone(
 }
 
 function playerTrendTone(recentOps: number, seasonOps: number, lines: PlayerTrendLine[]): "hot" | "cold" | null {
+  const tone = relativeTrendTone(recentOps, seasonOps, lines);
+  const cfg = INSIGHTS_DASHBOARD_CONFIG;
+  // A drop from 1.300 to 1.150 is cooling off, not cold; a rise from .400 to .550 is not hot.
+  if (tone === "cold" && recentOps >= cfg.playerColdMaxOps) return null;
+  if (tone === "hot" && recentOps < cfg.playerHotMinOps) return null;
+  return tone;
+}
+
+function relativeTrendTone(recentOps: number, seasonOps: number, lines: PlayerTrendLine[]): "hot" | "cold" | null {
   const cfg = INSIGHTS_DASHBOARD_CONFIG;
   const slash = slashTrendLines(lines);
   const improving = slash.filter((l) => l.improved);
@@ -1103,17 +1108,6 @@ function buildRecommendations(bundle: InsightsBundle): DashboardRecommendation[]
   }));
 }
 
-function buildHitterOpsMap(ctx: InsightsContext, rows: PlayerTrendRow[]): Map<string, string> {
-  const cfg = INSIGHTS_DASHBOARD_CONFIG;
-  const map = new Map<string, string>();
-  for (const row of rows) {
-    const pas = lastNPasForBatter(ctx, row.playerId, cfg.playerRecentPa);
-    const bat = battingStatsFromPAs(pas);
-    map.set(row.playerId, bat ? fmtRate(bat.ops) : row.primaryLine.recent);
-  }
-  return map;
-}
-
 function buildPitcherStatsMap(
   ctx: InsightsContext,
   rows: PitcherTrendRow[]
@@ -1156,47 +1150,20 @@ export function buildInsightsDashboard(ctx: InsightsContext, bundle: InsightsBun
   const recommendations = buildRecommendations(bundle);
   const pitchKpis = buildPitchKpisOnly(last3Log, prevLog);
 
-  const allHitters = [...hotPlayers, ...coldPlayers];
   const allPitchers = [...hotPitchers, ...coldPitchers];
-  const hitterOps = buildHitterOpsMap(ctx, allHitters);
   const pitcherStats = buildPitcherStatsMap(ctx, allPitchers);
 
-  const executive = buildExecutiveSummary(kpis, recommendations, last3Games, prevGames);
+  const executive = buildExecutiveSummary(kpis, recommendations);
   const actionCenter = buildActionCenter(
     recommendations,
     pitchIntel,
     coldPlayers,
     hotPlayers,
-    kpis
-  );
-  const playerTrends = buildPlayerTrendsSection(
-    hotPlayers,
-    coldPlayers,
-    hotPitchers,
-    coldPitchers,
-    hitterOps,
-    pitcherStats
-  );
-  const pitchCenter = buildPitchCenter(pitchIntel);
-  const teamStory = buildTeamStory(
     kpis,
-    pitchIntel,
-    hotPlayers,
-    coldPlayers,
-    hotPitchers,
-    coldPitchers,
-    last3Games,
-    prevGames
+    executive.immediateRecommendation
   );
-  const alertsFeed = buildAlertsFeed(
-    kpis,
-    pitchIntel,
-    hotPlayers,
-    coldPlayers,
-    hotPitchers,
-    coldPitchers,
-    executive
-  );
+  const playerTrends = buildPlayerTrendsSection(hotPitchers, coldPitchers, pitcherStats);
+  const pitchCenter = buildPitchCenter(pitchIntel, pitchKpis);
 
   const ourPa = flatOurBattingPas([...games].reverse(), ctx.allPas);
 
@@ -1206,17 +1173,6 @@ export function buildInsightsDashboard(ctx: InsightsContext, bundle: InsightsBun
     kpis,
     playerTrends,
     pitchCenter,
-    teamStory,
-    alertsFeed,
-    drillDown: {
-      kpis,
-      pitchRows: pitchIntel.rows,
-      pitchKpis,
-      hotHitters: hotPlayers,
-      coldHitters: coldPlayers,
-      hotPitchers,
-      coldPitchers,
-    },
     meta: { gameCount: games.length, paCount: ourPa.length },
   };
 }
@@ -1241,16 +1197,6 @@ export const EMPTY_PITCH_INTEL: PitchIntelligence = {
   sampleLabel: "",
 };
 
-export const EMPTY_DRILL_DOWN: DrillDownData = {
-  kpis: [],
-  pitchRows: [],
-  pitchKpis: [],
-  hotHitters: [],
-  coldHitters: [],
-  hotPitchers: [],
-  coldPitchers: [],
-};
-
 /** Ensures a complete dashboard shape (handles legacy payloads). */
 export function normalizeInsightsDashboard(
   raw: Partial<InsightsDashboard> & Record<string, unknown>
@@ -1266,9 +1212,6 @@ export function normalizeInsightsDashboard(
       kpis: raw.kpis ?? [],
       playerTrends: { ...EMPTY_PLAYER_TRENDS, ...raw.playerTrends },
       pitchCenter: { ...EMPTY_PITCH_CENTER, ...raw.pitchCenter },
-      teamStory: raw.teamStory ?? [],
-      alertsFeed: raw.alertsFeed ?? [],
-      drillDown: { ...EMPTY_DRILL_DOWN, ...raw.drillDown },
       meta: raw.meta ?? { gameCount: 0, paCount: 0 },
     };
   }
@@ -1279,9 +1222,6 @@ export function normalizeInsightsDashboard(
     kpis: raw.kpis ?? [],
     playerTrends: EMPTY_PLAYER_TRENDS,
     pitchCenter: EMPTY_PITCH_CENTER,
-    teamStory: [],
-    alertsFeed: [],
-    drillDown: EMPTY_DRILL_DOWN,
     meta: raw.meta ?? { gameCount: 0, paCount: 0 },
   };
 }

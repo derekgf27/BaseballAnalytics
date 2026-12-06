@@ -3,6 +3,9 @@ import type { Game } from "@/lib/types";
 
 export type GameOutcome = "W" | "L" | "T";
 
+/** Below this many finished games, trends and the expected record are mostly noise. */
+export const SMALL_SAMPLE_GAMES = 8;
+
 /** A game with a final score, from our side. */
 export type ScoredGame = {
   game: Game;
@@ -20,6 +23,11 @@ export type SeasonSummary = {
   runsForPerGame: number | null;
   runsAgainstPerGame: number | null;
   runDifferential: number;
+  /**
+   * Pythagorean record: the wins and losses that runs scored and allowed point to
+   * (win share = RS² / (RS² + RA²)), over the games that were not ties.
+   */
+  expected: { wins: number; losses: number } | null;
   /** Current streak from the most recent decided game, e.g. `{ outcome: "W", length: 3 }`. */
   streak: { outcome: GameOutcome; length: number } | null;
 };
@@ -44,6 +52,18 @@ export function scoredGames(games: Game[]): ScoredGame[] {
     });
   }
   return out;
+}
+
+/** Expected wins and losses over `games` from total runs scored and allowed; null when no runs. */
+export function pythagoreanRecord(
+  runsFor: number,
+  runsAgainst: number,
+  games: number
+): { wins: number; losses: number } | null {
+  const total = runsFor * runsFor + runsAgainst * runsAgainst;
+  if (games <= 0 || total === 0) return null;
+  const wins = Math.round((games * runsFor * runsFor) / total);
+  return { wins, losses: games - wins };
 }
 
 export function summarizeSeason(games: Game[]): SeasonSummary {
@@ -78,6 +98,7 @@ export function summarizeSeason(games: Game[]): SeasonSummary {
     runsForPerGame: decided > 0 ? runsFor / decided : null,
     runsAgainstPerGame: decided > 0 ? runsAgainst / decided : null,
     runDifferential: runsFor - runsAgainst,
+    expected: pythagoreanRecord(runsFor, runsAgainst, wins + losses),
     streak,
   };
 }

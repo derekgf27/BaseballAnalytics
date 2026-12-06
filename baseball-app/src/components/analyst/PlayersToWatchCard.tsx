@@ -1,29 +1,49 @@
 import Link from "next/link";
 import { analystPlayerProfileHref } from "@/lib/analystRoutes";
 import type { PlayersToWatchRow } from "@/lib/playersToWatch";
-import { Flame, Snowflake } from "lucide-react";
+import { Flame, Snowflake, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+
+const CATEGORY_STYLE: Record<
+  PlayersToWatchRow["category"],
+  { label: string; title: string; Icon: LucideIcon; box: string; icon: string }
+> = {
+  hot: {
+    label: "Hot",
+    title: "Last 10 PA up on the season, and good on their own",
+    Icon: Flame,
+    box: "bg-[var(--accent-dim)]",
+    icon: "text-[var(--accent)]",
+  },
+  heating: {
+    label: "Heating up",
+    title: "Last 10 PA up on the season, but still below a good OPS",
+    Icon: TrendingUp,
+    box: "bg-[var(--bg-elevated)] ring-1 ring-[var(--border)]",
+    icon: "text-[var(--success)]",
+  },
+  cooling: {
+    label: "Cooling off",
+    title: "Last 10 PA down on the season, but still good on their own",
+    Icon: TrendingDown,
+    box: "bg-[var(--bg-elevated)] ring-1 ring-[var(--border)]",
+    icon: "text-amber-500",
+  },
+  cold: {
+    label: "Cold",
+    title: "Last 10 PA down on the season, and poor on their own",
+    Icon: Snowflake,
+    box: "bg-[var(--bg-elevated)] ring-1 ring-[var(--border)]",
+    icon: "text-sky-400",
+  },
+};
 
 function CategoryIcon({ category }: { category: PlayersToWatchRow["category"] }) {
-  switch (category) {
-    case "hot":
-      return (
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--accent-dim)] text-base"
-          title="Last 10 PA OPS at or above season"
-        >
-          <Flame className="h-4 w-4 text-[var(--accent)]" strokeWidth={2} aria-hidden />
-        </span>
-      );
-    case "cold":
-      return (
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--bg-elevated)] text-base ring-1 ring-[var(--border)]"
-          title="Last 10 PA OPS below season"
-        >
-          <Snowflake className="h-4 w-4 text-sky-400" strokeWidth={2} aria-hidden />
-        </span>
-      );
-  }
+  const { Icon, title, box, icon } = CATEGORY_STYLE[category];
+  return (
+    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${box}`} title={title}>
+      <Icon className={`h-4 w-4 ${icon}`} strokeWidth={2} aria-hidden />
+    </span>
+  );
 }
 
 const trendStatLine =
@@ -130,6 +150,9 @@ export function PlayersToWatchCard({
                         <p className="truncate font-semibold text-[var(--accent)]">{row.name}</p>
                         <p className="mt-0.5 text-sm font-medium uppercase tracking-wide text-[var(--text-muted)]">
                           {row.position}
+                          <span className={`ml-2 normal-case tracking-normal ${CATEGORY_STYLE[row.category].icon}`}>
+                            {CATEGORY_STYLE[row.category].label}
+                          </span>
                         </p>
                         <p className="mt-1 text-sm font-medium tabular-nums leading-snug text-[var(--text)]">
                           Last 10 PA: {row.last10PaSummary}

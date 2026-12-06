@@ -39,7 +39,21 @@ export type PlayerStatsForWatch = {
   };
 };
 
-export type PlayersToWatchCategory = "hot" | "cold";
+/**
+ * Direction of the last-10-PA move, qualified by how good the last 10 PA actually were:
+ * hot and cold need a good or poor recent OPS; otherwise the player is heating up or cooling off.
+ */
+export type PlayersToWatchCategory = "hot" | "heating" | "cooling" | "cold";
+
+/** Last-10 OPS needed to call a rising player "hot" (below it: "heating up"). */
+export const WATCH_HOT_MIN_OPS = 0.7;
+/** Last-10 OPS a falling player must be under to be "cold" (at or above it: "cooling off"). */
+export const WATCH_COLD_MAX_OPS = 0.75;
+
+export function watchCategory(seasonOps: number, recentOps: number): PlayersToWatchCategory {
+  if (recentOps >= seasonOps) return recentOps >= WATCH_HOT_MIN_OPS ? "hot" : "heating";
+  return recentOps < WATCH_COLD_MAX_OPS ? "cold" : "cooling";
+}
 
 export type PlayersToWatchStatKey = "OPS" | "AVG" | "OBP" | "SLG";
 
@@ -151,7 +165,7 @@ export function qualifyingTrendLines(p: PlayerStatsForWatch): PlayersToWatchTren
 
 /**
  * Players with any of AVG / OBP / SLG / OPS moving more than 100 points vs season,
- * ranked by the largest such move. Icon: hot if last-10 OPS ≥ season OPS, else cold.
+ * ranked by the largest such move. Category: see `watchCategory`.
  */
 export function selectPlayersToWatch(players: PlayerStatsForWatch[]): PlayersToWatchRow[] {
   const eligible = players.filter(isEligible);
@@ -162,7 +176,7 @@ export function selectPlayersToWatch(players: PlayerStatsForWatch[]): PlayersToW
 
   return movers.map((p) => {
     const l = p.last10PA!;
-    const category: PlayersToWatchCategory = l.ops >= p.ops ? "hot" : "cold";
+    const category = watchCategory(p.ops, l.ops);
     return {
       id: p.id,
       name: p.name,
