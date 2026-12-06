@@ -24,8 +24,9 @@ Supabase: tables + RLS (role-based) + save_plate_appearance() RPC + realtime (ga
    Every stat is computed in `lib/compute/`.
 2. **Compute is pure.** `lib/compute/` takes plain objects and returns numbers or rows. It is the place for unit tests.
 3. **Server-rendered by default.** Pages are server components that load data and pass it to a `*Client.tsx` component. The `*ClientGate.tsx` files are thin client re-exports. No screen is client-only.
-4. **One team time zone.** "Today" comes from `lib/teamDate.ts` (`NEXT_PUBLIC_TEAM_TIMEZONE`, default `America/New_York`), so server and browser render the same dates.
-5. **Analyst can override.** A stored `player_ratings` row overrides the computed rating.
+4. **Error, not-found and loading pages.** `error.tsx`, `not-found.tsx` and `loading.tsx` sit in `app/`, `app/analyst/` and `app/coach/` (plus `analyst/record/loading.tsx`), so failures and slow loads keep the portal menu. They share `components/shared/RouteErrorPanel`, `NotFoundPanel` and `PageSkeleton`. `app/global-error.tsx` covers a failing root layout.
+5. **One team time zone.** "Today" comes from `lib/teamDate.ts` (`NEXT_PUBLIC_TEAM_TIMEZONE`, default `America/New_York`), so server and browser render the same dates.
+6. **Analyst can override.** A stored `player_ratings` row overrides the computed rating.
 
 ## Folder structure
 
@@ -62,6 +63,10 @@ src/
 - **Server actions** call `requireAnalystAccess()`, `requireWritableAnalystAccess()`, or `requireAppAccess()` from `lib/auth/requireRole.ts`. When `NEXT_PUBLIC_DEMO_MODE=true`, the `Writable*` variants block writes.
 - **One place per task.** A game's lineup is edited only in the Lineup builder (`/analyst/lineup?gameId=…`, see `analystLineupHref`). Each game row has one main button: Record while the game is open, Review once it is finalized. Edit PAs (`games/[id]/log`) is reached from Record and Review.
 - **Realtime:** the coach pitch pad and the Record page sync through Supabase realtime on `games`, `game_lineups`, `pitches`, `plate_appearances` and `pitch_events`.
+
+## Checks
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `tsc`, lint, `vitest` and `next build` on every push to `main` and on every pull request. It needs no secrets.
 
 ## Database
 

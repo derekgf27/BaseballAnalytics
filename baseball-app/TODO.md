@@ -11,6 +11,8 @@ Last reviewed: 2026-12-05. The original Phase 2 items are done: games/players UI
 - [ ] Keep splitting `analyst/record/RecordPageClient.tsx` (~4,700 lines). The header, notices and online status are already split out. Next: the save flow, baserunning, pitch-tracker sync, substitutions.
 - [x] Server-render the Lineup builder, Compare players and Coach pitch tracker.
 - [ ] `coach/pitch-tracker/CoachPitchTrackerClient.tsx` has six `react-hooks/set-state-in-effect` exceptions on async loaders. Remove them by moving those loaders to a shared fetch hook.
+- [x] Error, not-found and loading pages; CI on GitHub Actions.
+- [ ] Delete the one-off `scripts/*queries*.mjs` refactor scripts (stale; they reference the removed `mockData`).
 - [ ] Expand unit tests beyond `lib/compute` core stats (splits, pitch-type profiles, insights rules).
 
 ## Product ideas
