@@ -2,6 +2,8 @@
 
 Use a **separate** Supabase project and Vercel deployment from your real team data. The demo ships with fictional sample data and **read-only** mode.
 
+> **The live demo now holds real data.** It shows New York Mets games copied from the real app with `scripts/export-demo-data.mjs`, not the fictional seed described below. Do not re-run `demo-seed.sql` on it. If the in-progress game is replaced, update the Record link in `src/components/demo/DemoTourPanel.tsx`.
+
 ---
 
 ## Quick checklist

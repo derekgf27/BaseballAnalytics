@@ -13,7 +13,7 @@ export function DemoModeBanner() {
     >
       <span className="font-medium">Portfolio demo</span>
       <span className="mx-2 text-amber-800/65 dark:text-amber-200/70">·</span>
-      Sample data · read-only
+      Mets games I tracked · read-only
       <span className="mx-2 text-amber-800/65 dark:text-amber-200/70">·</span>
       <Link
         href="/"
