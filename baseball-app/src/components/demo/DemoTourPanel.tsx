@@ -29,7 +29,7 @@ const TOUR_STEPS = [
   },
   {
     title: "Analyst — Record (in-progress game)",
-    href: "/analyst/record?gameId=e00100a1-000a-4000-8000-00000000000a",
+    href: "/analyst/record?gameId=84bdb5c9-ef11-4d32-8e16-d99f3a93bf47",
     detail: "Plate appearance logging UI — read-only in this demo, but fully interactive to explore.",
   },
 ] as const;
@@ -49,9 +49,9 @@ export function DemoTourPanel() {
         Portfolio demo tour
       </h2>
       <p className="mt-2 text-sm text-amber-900/90 dark:text-amber-100/80">
-        Sample team:{" "}
-        <span className="font-medium text-amber-950 dark:text-amber-50">Metro City Miners</span>. Data
-        is read-only — explore every screen below.
+        Real data from{" "}
+        <span className="font-medium text-amber-950 dark:text-amber-50">New York Mets</span> games I tracked
+        myself. Everything is read-only. Not affiliated with MLB or any team.
       </p>
       <ol className="mt-4 space-y-3">
         {TOUR_STEPS.map((step, index) => (
