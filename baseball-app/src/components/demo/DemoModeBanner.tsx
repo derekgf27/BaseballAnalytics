@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { isDemoMode } from "@/lib/demoMode";
 
 export function DemoModeBanner() {
@@ -14,13 +13,6 @@ export function DemoModeBanner() {
       <span className="font-medium">Portfolio demo</span>
       <span className="mx-2 text-amber-800/65 dark:text-amber-200/70">·</span>
       Mets games I tracked · read-only
-      <span className="mx-2 text-amber-800/65 dark:text-amber-200/70">·</span>
-      <Link
-        href="/"
-        className="font-medium text-amber-900 underline-offset-2 hover:underline dark:text-amber-200"
-      >
-        Tour guide
-      </Link>
     </div>
   );
 }

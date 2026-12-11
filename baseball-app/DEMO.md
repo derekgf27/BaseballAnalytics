@@ -2,7 +2,7 @@
 
 Use a **separate** Supabase project and Vercel deployment from your real team data. The demo ships with fictional sample data and **read-only** mode.
 
-> **The live demo now holds real data.** It shows New York Mets games copied from the real app with `scripts/export-demo-data.mjs`, not the fictional seed described below. Do not re-run `demo-seed.sql` on it. If the in-progress game is replaced, update the Record link in `src/components/demo/DemoTourPanel.tsx`.
+> **The live demo now holds real data.** It shows New York Mets games copied from the real app with `scripts/export-demo-data.mjs`, not the fictional seed described below. Do not re-run `demo-seed.sql` on it.
 
 ---
 
@@ -54,7 +54,7 @@ To reset demo data later, re-run `demo-seed.sql`.
 
 See **`DEPLOY.md`** for Vercel import steps. Use a **new Vercel project** (e.g. `baseball-analytics-demo`) pointing at the same GitHub repo with root directory **`baseball-app`**.
 
-After deploy, open the URL — you should see an amber **Portfolio demo** banner and a **tour guide** on the home page.
+After deploy, open the URL — you should see an amber **Portfolio demo** banner.
 
 ---
 
@@ -85,7 +85,6 @@ Direct link to the in-progress game:
 When `NEXT_PUBLIC_DEMO_MODE=true`:
 
 - Amber banner on every page: **Portfolio demo · read-only**
-- Home page **tour guide** with deep links
 - All **server actions** that write data are blocked
 - Client-side pitch pad / Record sync writes are blocked
 - **Read/explore** works normally — stats, charts, reports, coach views
