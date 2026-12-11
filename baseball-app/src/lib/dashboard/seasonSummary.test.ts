@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@/lib/types";
-import { opponentLabel, recentResults, summarizeSeason, upcomingGames } from "./seasonSummary";
+import { opponentLabel, pythagoreanRecord, recentResults, summarizeSeason, upcomingGames } from "./seasonSummary";
 
 function game(id: string, date: string, ourSide: "home" | "away", score?: [home: number, away: number]): Game {
   return {
@@ -35,6 +35,8 @@ describe("summarizeSeason", () => {
     expect(s.runsAgainstPerGame).toBeCloseTo((2 + 6 + 3 + 0) / 4);
     expect(s.runDifferential).toBe(17 - 11);
     expect(s.streak).toEqual({ outcome: "W", length: 2 });
+    // 17² / (17² + 11²) = 0.705 of 4 games
+    expect(s.expected).toEqual({ wins: 3, losses: 1 });
   });
 
   it("orders by date even when input is shuffled", () => {
@@ -81,5 +83,22 @@ describe("game date/time formatting", async () => {
     expect(formatGameTime("12:00:00")).toBe("12:00 PM");
     expect(formatGameTime(null)).toBeNull();
     expect(formatGameTime("bad")).toBeNull();
+  });
+});
+
+describe("pythagoreanRecord", () => {
+  it("splits games by runs scored and allowed", () => {
+    expect(pythagoreanRecord(10, 10, 4)).toEqual({ wins: 2, losses: 2 });
+    expect(pythagoreanRecord(30, 10, 10)).toEqual({ wins: 9, losses: 1 });
+  });
+
+  it("can disagree with the actual record", () => {
+    // Won 2, lost 2, but outscored opponents 25-12: should have won about 3.
+    expect(pythagoreanRecord(25, 12, 4)).toEqual({ wins: 3, losses: 1 });
+  });
+
+  it("returns null with no games or no runs", () => {
+    expect(pythagoreanRecord(0, 0, 3)).toBeNull();
+    expect(pythagoreanRecord(5, 2, 0)).toBeNull();
   });
 });

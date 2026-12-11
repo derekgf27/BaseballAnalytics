@@ -20,7 +20,6 @@ export {
   runInsightsDashboard,
   normalizeInsightsDashboard,
   EMPTY_ALERT_SECTION,
-  EMPTY_DRILL_DOWN,
   EMPTY_PITCH_INTEL,
   INSIGHTS_DASHBOARD_CONFIG,
   type InsightsDashboard,
@@ -45,13 +44,9 @@ export {
   type ActionCenter,
   type ActionItem,
   type PlayerTrendsSection,
-  type HitterTrendTableRow,
   type PitcherTrendTableRow,
   type PitchIntelligenceCenter,
   type PitchArsenalCard,
-  type TeamStoryItem,
-  type AlertFeedItem,
-  type DrillDownData,
 } from "./commandCenter";
 export { playerInsightsForReport } from "./rules/players";
 export { pregameInsightLines, postgameInsightSections, teamTrendInsightLines } from "./integrate";
