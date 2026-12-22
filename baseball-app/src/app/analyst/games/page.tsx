@@ -1,16 +1,19 @@
 import { getCachedGames, getCachedPlayers } from "@/lib/db/cachedQueries";
 import { getTrackedOpponentNames } from "@/lib/db/queries";
 import { canMutateData } from "@/lib/demoMode";
+import { getActiveClub } from "@/lib/activeClub";
+import { clubById } from "@/lib/clubs";
 import { mergeOpponentNameLists, uniqueOpponentNames } from "@/lib/opponentUtils";
 import { ChevronDown } from "lucide-react";
 import { GamesPageClientGate } from "./GamesPageClientGate";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 
 export default async function GamesPage() {
-  const [games, players, trackedOpponentNames] = await Promise.all([
+  const [games, players, trackedOpponentNames, club] = await Promise.all([
     getCachedGames(),
     getCachedPlayers(),
     getTrackedOpponentNames(),
+    getActiveClub(),
   ]);
   const opponentNames = mergeOpponentNameLists(
     uniqueOpponentNames(games),
@@ -24,6 +27,7 @@ export default async function GamesPage() {
         initialPlayers={players}
         initialOpponentNames={opponentNames}
         canEdit={canEdit}
+        clubTeamName={clubById(club).name}
       />
       {games.length > 0 ? (
         <details className="group">

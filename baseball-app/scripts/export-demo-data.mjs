@@ -185,7 +185,7 @@ select (select count(*) from public.games) as games,
 `;
 }
 
-function readEnv(file) {
+export function readEnv(file) {
   const env = {};
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);

@@ -1,5 +1,6 @@
 import type { GameLineupSlot, LineupSide, SavedLineup, SavedLineupWithSlots } from "@/lib/types";
 import { getSupabase } from "./client";
+import { getActiveClub } from "@/lib/activeClub";
 import { fetchAllRowsByIds } from "./paginate";
 
 export async function getGameLineup(gameId: string): Promise<GameLineupSlot[]> {
@@ -40,6 +41,7 @@ export async function getSavedLineups(): Promise<SavedLineup[]> {
   const { data } = await supabase
     .from("saved_lineups")
     .select("id, name, created_at")
+    .eq("club", await getActiveClub())
     .order("name");
   return (data ?? []) as SavedLineup[];
 }
@@ -71,7 +73,7 @@ export async function insertSavedLineup(
   if (slots.length === 0) throw new Error("Lineup must have at least one player.");
   const { data: lineup, error: lineupError } = await supabase
     .from("saved_lineups")
-    .insert({ name: name.trim() })
+    .insert({ name: name.trim(), club: await getActiveClub() })
     .select("id, name, created_at")
     .single();
   if (lineupError) throw new Error(lineupError.message);

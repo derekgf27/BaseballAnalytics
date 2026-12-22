@@ -40,6 +40,8 @@ interface GamesPageClientProps {
   /** Opponent names from scheduled games + Analyst → Opponents. */
   initialOpponentNames: string[];
   canEdit: boolean;
+  /** Name of the club picked in the sidebar: pre-fills "our team" on new games. */
+  clubTeamName?: string;
 }
 
 export function GamesPageClient({
@@ -47,6 +49,7 @@ export function GamesPageClient({
   initialPlayers,
   initialOpponentNames,
   canEdit,
+  clubTeamName,
 }: GamesPageClientProps) {
   const router = useRouter();
   const [games, setGames] = useState(initialGames);
@@ -61,7 +64,10 @@ export function GamesPageClient({
     setEditingGame(null);
   };
 
-  const defaultClubTeamName = useMemo(() => defaultClubTeamNameFromGames(games), [games]);
+  const defaultClubTeamName = useMemo(
+    () => defaultClubTeamNameFromGames(games, clubTeamName),
+    [games, clubTeamName]
+  );
 
   const refresh = () => router.refresh();
 
