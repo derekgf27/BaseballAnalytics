@@ -3,26 +3,29 @@ interface RecordPrimaryActionsProps {
   destructivePending: boolean;
   saving: boolean;
   savePaDisabled: boolean;
-  clearingPAs: boolean;
+  /** Why Save is not ready yet (e.g. "Pick an outcome"); shown on the button when disabled. */
+  saveBlockedReason: string | null;
   isDemoGame: boolean;
   onUndoLastPa: () => void;
   onSubstitution: () => void;
-  onClearPas: () => void;
   onSave: () => void;
 }
 
+/**
+ * Save PA with the two everyday helpers. "Clear all PAs" lives in the page's Game menu, away from Save.
+ */
 export function RecordPrimaryActions({
   hasLastPa,
   destructivePending,
   saving,
   savePaDisabled,
-  clearingPAs,
+  saveBlockedReason,
   isDemoGame,
   onUndoLastPa,
   onSubstitution,
-  onClearPas,
   onSave,
 }: RecordPrimaryActionsProps) {
+  const ready = !savePaDisabled;
   return (
     <nav
       id="record-pa-primary-actions"
@@ -38,7 +41,7 @@ export function RecordPrimaryActions({
             ? "Remove the most recently saved plate appearance for this game."
             : "Save a plate appearance first — then you can undo the last one if you mis-entered it."
         }
-        className="min-h-[48px] shrink-0 rounded-lg border-2 border-[var(--border)] bg-transparent px-4 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:border-[var(--danger)] hover:text-[var(--danger)] touch-manipulation disabled:cursor-not-allowed disabled:opacity-50"
+        className="min-h-[52px] shrink-0 rounded-lg border-2 border-[var(--border)] bg-transparent px-4 py-2 text-sm font-medium text-[var(--text-muted)] transition hover:border-[var(--danger)] hover:text-[var(--danger)] touch-manipulation disabled:cursor-not-allowed disabled:opacity-50"
       >
         Undo last PA
       </button>
@@ -46,27 +49,24 @@ export function RecordPrimaryActions({
         type="button"
         onClick={onSubstitution}
         disabled={isDemoGame}
-        className="min-h-[48px] shrink-0 cursor-pointer rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--accent)]/60 hover:bg-[var(--accent-dim)]/20 disabled:cursor-not-allowed disabled:opacity-50 touch-manipulation"
+        className="min-h-[52px] shrink-0 cursor-pointer rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--accent)]/60 hover:bg-[var(--accent-dim)]/20 disabled:cursor-not-allowed disabled:opacity-50 touch-manipulation"
       >
         Substitution
       </button>
-      {!isDemoGame && (
-        <button
-          type="button"
-          disabled={clearingPAs || destructivePending}
-          onClick={onClearPas}
-          className="min-h-[48px] shrink-0 rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 text-xs font-medium text-[var(--text-muted)] transition hover:border-[var(--danger)] hover:bg-[var(--danger-dim)]/25 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {clearingPAs ? "Clearing…" : "Clear PAs"}
-        </button>
-      )}
       <button
         type="button"
         onClick={onSave}
         disabled={savePaDisabled}
-        className="min-h-[48px] min-w-[8rem] flex-1 cursor-pointer rounded-lg bg-[var(--accent)] py-3 text-base font-semibold text-[var(--bg-base)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none touch-manipulation"
+        className={`flex min-h-[52px] min-w-[10rem] flex-1 flex-col items-center justify-center rounded-lg px-4 py-2 transition touch-manipulation ${
+          ready
+            ? "cursor-pointer bg-[var(--accent)] text-[var(--bg-base)] shadow-[0_0_0_3px_var(--accent-dim)] hover:opacity-90"
+            : "cursor-not-allowed border-2 border-dashed border-[var(--border)] bg-transparent text-[var(--text-muted)]"
+        }`}
       >
-        {saving ? "Saving…" : "Save PA"}
+        <span className="text-base font-semibold">{saving ? "Saving…" : "Save PA"}</span>
+        {!ready && !saving && saveBlockedReason ? (
+          <span className="text-xs font-medium">{saveBlockedReason}</span>
+        ) : null}
       </button>
     </nav>
   );

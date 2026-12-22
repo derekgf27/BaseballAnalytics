@@ -5,14 +5,17 @@ import { isClubRosterPlayer, isPitcherPlayer, opponentNameKey } from "@/lib/oppo
 import type { Game, PlateAppearance, Player, PlayerDeletionPreview } from "@/lib/types";
 import { PLAYER_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
+import { getActiveClub } from "@/lib/activeClub";
 import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
 import { getPlateAppearancesByBatters } from "./plateAppearances";
 import { getBattingStatsForPlayers } from "./stats/batting";
 
+/** Players of the club picked in the sidebar: its roster and the opponents it tracks. */
 export async function getPlayers(): Promise<Player[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  return fetchAllRows<Player>(() => supabase.from("players").select(PLAYER_COLUMNS).order("name").order("id"), {
+  const club = await getActiveClub();
+  return fetchAllRows<Player>(() => supabase.from("players").select(PLAYER_COLUMNS).eq("club", club).order("name").order("id"), {
     label: "getPlayers",
   });
 }
@@ -53,7 +56,8 @@ export async function insertPlayer(
 ): Promise<Player | null> {
   const supabase = await getSupabase();
   if (!supabase) return null;
-  const { data, error } = await supabase.from("players").insert(player).select(PLAYER_COLUMNS).single();
+  const row = { ...player, club: player.club ?? (await getActiveClub()) };
+  const { data, error } = await supabase.from("players").insert(row).select(PLAYER_COLUMNS).single();
   if (error) throw new Error(error.message);
   return data as Player | null;
 }
@@ -64,7 +68,9 @@ export async function updatePlayer(
 ): Promise<Player | null> {
   const supabase = await getSupabase();
   if (!supabase) return null;
-  const { data, error } = await supabase.from("players").update(updates).eq("id", id).select(PLAYER_COLUMNS).single();
+  const row: Record<string, unknown> = { ...updates };
+  delete row.club; // A player never moves between clubs.
+  const { data, error } = await supabase.from("players").update(row).eq("id", id).select(PLAYER_COLUMNS).single();
   if (error) throw new Error(error.message);
   return data as Player | null;
 }

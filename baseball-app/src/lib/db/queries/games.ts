@@ -2,13 +2,17 @@ import type { Game, LineupSide } from "@/lib/types";
 import { GAME_COLUMNS } from "./columns";
 import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
 import { getSupabase } from "./client";
+import { getActiveClub } from "@/lib/activeClub";
 import { insertGameLineup, getSavedLineupWithSlots } from "./lineups";
 
+/** Games of the club picked in the sidebar, newest first. */
 export async function getGames(): Promise<Game[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
+  const club = await getActiveClub();
   return fetchAllRows<Game>(
-    () => supabase.from("games").select(GAME_COLUMNS).order("date", { ascending: false }).order("id"),
+    () =>
+      supabase.from("games").select(GAME_COLUMNS).eq("club", club).order("date", { ascending: false }).order("id"),
     { label: "getGames" }
   );
 }
@@ -18,8 +22,10 @@ export async function getGames(): Promise<Game[]> {
 export async function getGamesForCoachDashboard(): Promise<Game[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
+  const club = await getActiveClub();
   return fetchAllRows<Game>(
-    () => supabase.from("games").select(GAME_COLUMNS).order("created_at", { ascending: false }).order("id"),
+    () =>
+      supabase.from("games").select(GAME_COLUMNS).eq("club", club).order("created_at", { ascending: false }).order("id"),
     { label: "getGamesForCoachDashboard" }
   );
 }
@@ -37,10 +43,12 @@ export async function getGamesByIds(ids: string[]): Promise<Game[]> {
   );
 }
 
+/** One game, only if it belongs to the club picked in the sidebar (null otherwise). */
 export async function getGame(id: string): Promise<Game | null> {
   const supabase = await getSupabase();
   if (!supabase) return null;
-  const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", id).single();
+  const club = await getActiveClub();
+  const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", id).eq("club", club).maybeSingle();
   return data as Game | null;
 }
 
@@ -79,7 +87,8 @@ function stripLegacyOptionalGameColumns(updates: Record<string, unknown>): Recor
 export async function insertGame(game: Omit<Game, "id" | "created_at">): Promise<Game> {
   const supabase = await getSupabase();
   if (!supabase) throw new Error("Database unavailable");
-  const row = rowForGameInsert(game);
+  // New games belong to the club picked in the sidebar unless the caller names one (importer).
+  const row = { ...rowForGameInsert(game), club: game.club ?? (await getActiveClub()) };
   const { data, error } = await supabase.from("games").insert(row).select(GAME_COLUMNS).single();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Insert returned no row");
@@ -129,6 +138,7 @@ export async function updateGame(
   const supabase = await getSupabase();
   if (!supabase) return null;
   const row = stripLegacyOptionalGameColumns({ ...(updates as Record<string, unknown>) });
+  delete row.club; // A game never moves between clubs.
   const { data } = await supabase.from("games").update(row).eq("id", id).select(GAME_COLUMNS).single();
   return data as Game | null;
 }

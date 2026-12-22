@@ -28,6 +28,7 @@ create table if not exists public.players (
     check (roster_status in ('active', 'injured', 'inactive', 'other')),
   staff_notes text,
   is_active boolean default true,
+  club text not null default 'mets' check (club in ('mets', 'leones')),
   created_at timestamptz default now()
 );
 
@@ -55,6 +56,7 @@ create table if not exists public.games (
   pitch_tracker_mound_pitcher_id uuid references public.players(id) on delete set null,
   pitch_tracker_balls smallint not null default 0,
   pitch_tracker_strikes smallint not null default 0,
+  club text not null default 'mets' check (club in ('mets', 'leones')),
   created_at timestamptz default now()
 );
 
@@ -214,6 +216,7 @@ create index if not exists idx_lineup_game on public.game_lineups(game_id);
 create table if not exists public.saved_lineups (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  club text not null default 'mets' check (club in ('mets', 'leones')),
   created_at timestamptz default now()
 );
 
@@ -232,11 +235,16 @@ create index if not exists idx_saved_lineup_slots_lineup on public.saved_lineup_
 create table if not exists public.tracked_opponents (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  club text not null default 'mets' check (club in ('mets', 'leones')),
   created_at timestamptz default now() not null
 );
 
-create unique index if not exists tracked_opponents_name_normalized_idx
-  on public.tracked_opponents (lower(trim(name)));
+-- The same opponent name may be saved once per club.
+create unique index if not exists tracked_opponents_club_name_normalized_idx
+  on public.tracked_opponents (club, lower(trim(name)));
+
+create index if not exists players_club_idx on public.players (club);
+create index if not exists games_club_date_idx on public.games (club, date desc);
 
 alter table public.tracked_opponents enable row level security;
 

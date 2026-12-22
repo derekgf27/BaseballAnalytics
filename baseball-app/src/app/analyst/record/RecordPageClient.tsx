@@ -83,7 +83,9 @@ import {
   syncCoachPitchResultsToDb,
 } from "@/lib/record/syncCoachPitchResults";
 import { resolvePitchTrackerPadHealthAlert } from "@/lib/record/pitchTrackerPadHealth";
-import { RecordPitchPadHealthBanner } from "@/components/record/RecordPitchPadHealthBanner";
+import { RecordScoreboardBar, type ScoreboardBase } from "@/components/record/RecordScoreboardBar";
+import { batterGameLine, pitcherGameCount } from "@/lib/record/recordGlance";
+import { ChevronDown, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
 import { useRecordKeyboardShortcuts } from "@/hooks/useRecordKeyboardShortcuts";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
@@ -171,7 +173,6 @@ import {
   PITCH_SEQUENCE_ROW_CLASS,
   PITCH_SEQUENCE_VISIBLE_ROWS,
   PLAY_ABBREVIATIONS,
-  PLAY_PRESETS,
   RESULT_ADDS_ONE_OUT,
   RESULT_ALLOWS_OPTIONAL_ERROR_ON_HIT,
   RESULT_GROUPS,
@@ -222,6 +223,7 @@ import {
 import { formatPlayWithDashes } from "@/lib/record/recordPlayNotes";
 import {
   advanceRunnersAfterStolenBase,
+  previewAfterPlay,
   baseStateFromRunnerIds,
   clearScoredRunnersFromSlots,
   getRunnerIdsAfterResult,
@@ -396,7 +398,6 @@ export default function RecordPageClient({
     clearNewPaDraftFields: clearAtBatNewPaDraft,
     clearAtBatForm,
   } = useRecordAtBatForm(null);
-  const [showDetails, setShowDetails] = useState(false);
   const [errorFielderModalMode, setErrorFielderModalMode] = useState<null | "roe" | "hit">(null);
   const prevResultBeforeRoeModalRef = useRef<PAResult | null>(null);
   const prevErrorFielderIdsBeforeRoeModalRef = useRef<string[]>([]);
@@ -567,7 +568,6 @@ export default function RecordPageClient({
 
   const {
     rows: coachPitchRows,
-    loading: coachPitchesLoading,
     refresh: refreshCoachPitches,
     realtimeOk: coachPitchesRealtimeOk,
     fetchError: coachPitchesFetchError,
@@ -2881,8 +2881,6 @@ export default function RecordPageClient({
     (pitchersForDropdown.length === 0 ||
       !pitcherId ||
       throwsToPitcherHand(selectedPitcher?.throws) === null);
-  const showPitchesWarning =
-    Boolean(batterId) && result !== null && pitchesSeen === "";
   const showHitDirectionWarning =
     Boolean(batterId) &&
     result !== null &&
@@ -3192,6 +3190,59 @@ export default function RecordPageClient({
     setErrorFielderModalMode,
   });
 
+  const runnerLastName = (id: string | null): string | null => {
+    if (!id) return null;
+    const name = players.find((p) => p.id === id)?.name?.trim();
+    if (!name) return null;
+    return name.split(/\s+/).slice(-1)[0] ?? name;
+  };
+
+  const pitcherCountToday = pitcherGameCount(allPAsForGame, pitcherId);
+
+  const playPreview =
+    result != null && batterId
+      ? previewAfterPlay({
+          runners: [runnerOn1bId, runnerOn2bId, runnerOn3bId],
+          batterId,
+          result,
+          baseStateBefore: baseState,
+          rbi,
+          scorerIds: runsScoredPlayerIds,
+          outsBefore: outs,
+        })
+      : null;
+
+  /** Why some outcome buttons are dimmed (they cannot be tapped, so a hover title is not enough on iPad). */
+  const outcomeBlockNotes: string[] = [];
+  if (displayCountStrikes < 2) outcomeBlockNotes.push("Strikeouts need 2 strikes.");
+  if (displayCountBalls < 3) outcomeBlockNotes.push("Walks need 3 balls.");
+  if (baseState === "000") outcomeBlockNotes.push("Double plays, fielder's choice and sacrifices need a runner on base.");
+
+  /** First thing still missing before Save PA, in the same order as `savePaDisabled`. */
+  const saveBlockedReason: string | null = !batterId
+    ? "Pick a batter"
+    : result === null
+      ? "Pick an outcome"
+      : !pitcherId
+        ? "Pick a pitcher"
+        : throwsToPitcherHand(selectedPitcher?.throws) === null
+          ? "Pitcher needs a throwing hand"
+          : pitchesSeen === ""
+            ? "Log the pitches"
+            : typeof pitchesSeen === "number" && pitchesSeen > 0 && strikesThrown === ""
+              ? "Enter strikes thrown"
+              : RESULT_IS_HIT.has(result) && hitDirection === null
+                ? "Pick a hit direction"
+                : RESULT_ALLOWS_HIT_DIRECTION.has(result) && battedBallType === null
+                  ? "Pick GB, LD, FB or IFF"
+                  : requiresRunnerOnBaseForResult(result) && baseState === "000"
+                    ? "Put a runner on base"
+                    : result === "reached_on_error" && errorFielderIds.length === 0
+                      ? "Pick the fielder who made the error"
+                      : result === "hr" && runsScoredPlayerIds.length === 0
+                        ? "Mark who scored"
+                        : null;
+
   return (
     <div className="space-y-2 pb-24 sm:space-y-3 sm:pb-28">
       <RecordPageHeader
@@ -3212,104 +3263,97 @@ export default function RecordPageClient({
           aria-labelledby="record-pas-heading"
           className="contents"
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium text-[var(--text)]">
               {formatDateMMDDYYYY(selectedGame.date)} — {matchupLabelUsFirst(selectedGame, true)}
             </p>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {finalizedScoreText ? (
                 <span
-                  className="inline-flex min-h-[44px] min-w-[12.5rem] items-center justify-center rounded-lg border-2 border-[var(--accent)]/60 bg-[var(--accent)]/12 px-5 py-2 text-base font-semibold tabular-nums tracking-wide text-[var(--accent)]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border-2 border-[var(--accent)]/60 bg-[var(--accent)]/12 px-4 py-2 text-sm font-semibold tabular-nums tracking-wide text-[var(--accent)]"
                   title="Finalized score snapshot"
                 >
                   Final: {finalizedScoreText}
                   {finalizedOutcomeText ? <span className="ml-3">({finalizedOutcomeText})</span> : null}
                 </span>
               ) : null}
-              {pitchPadHealthAlert ? (
-                <div className="max-w-[14rem] min-w-0 shrink">
-                  <RecordPitchPadHealthBanner alert={pitchPadHealthAlert} />
-                </div>
-              ) : null}
               <button
                 type="button"
                 data-record-shortcuts-ignore
-                className="font-display inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border-2 border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-semibold tracking-wide text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-                title={
-                  isFullscreen
-                    ? "Exit fullscreen (Esc)"
-                    : "Fullscreen — hide browser bar and taskbar"
-                }
+                title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen — hide browser bar and taskbar"}
                 onClick={() => void toggleFullscreen()}
               >
-                <span aria-hidden className="text-base leading-none">
-                  {isFullscreen ? "⤓" : "⤢"}
-                </span>
+                {isFullscreen ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
                 {isFullscreen ? "Exit fullscreen" : "Fullscreen"}
               </button>
               {!isDemoMode() && (
-                <button
-                  type="button"
-                  onClick={() => setFinalizeModalOpen(true)}
-                  disabled={finalizingGame}
-                  className="font-display min-h-[44px] rounded-lg border-2 border-[var(--danger)] bg-[var(--danger)]/15 px-4 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--danger)] transition hover:bg-[var(--danger)]/25 hover:border-[var(--danger)]/80 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Set final score and pitcher credits, then open box score review."
-                >
-                  {finalizingGame ? "Finalizing…" : "Finalize game"}
-                </button>
+                <details className="relative" data-record-shortcuts-ignore>
+                  <summary
+                    className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm font-medium text-[var(--text)] transition hover:border-[var(--accent)] [&::-webkit-details-marker]:hidden"
+                    aria-label="Game actions"
+                  >
+                    Game
+                    <ChevronDown className="h-4 w-4" aria-hidden />
+                  </summary>
+                  <div className="card-tech absolute right-0 z-40 mt-1 w-60 rounded-lg border p-1 shadow-xl">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.closest("details")?.removeAttribute("open");
+                        setFinalizeModalOpen(true);
+                      }}
+                      disabled={finalizingGame}
+                      className="flex min-h-[44px] w-full items-center rounded-md px-3 text-left text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-elevated)] disabled:opacity-50"
+                    >
+                      {finalizingGame ? "Finalizing…" : "Finalize game…"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.closest("details")?.removeAttribute("open");
+                        setDestructiveConfirm("clearGamePas");
+                      }}
+                      disabled={clearingPAs || destructivePending}
+                      className="flex min-h-[44px] w-full items-center rounded-md px-3 text-left text-sm font-medium text-[var(--danger)] hover:bg-[var(--danger-dim)] disabled:opacity-50"
+                    >
+                      {clearingPAs ? "Clearing…" : "Clear all plate appearances…"}
+                    </button>
+                  </div>
+                </details>
               )}
             </div>
           </div>
 
           <RecordPageToast mounted={toastMounted} message={message} onDismiss={dismissMessage} />
 
-          <div className="card-tech min-w-0 rounded-lg border p-2">
-            <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-stretch lg:gap-4">
-              <CurrentBatterPitchDataCard
-                batterName={currentBatterPitchDataName}
-                pas={pasForCurrentBatterPitchData}
-                pitchEvents={pitchEventsForCurrentBatter}
-                distributionPitchEvents={distributionPitchEventsForCurrentBatter}
-                compact
-                hideTypeMix={isOurBatterAtPlate}
-                onNameClick={
-                  batterId && pitcherId ? () => setMatchupGlanceOpen(true) : undefined
-                }
-              />
-              <BattingPitchMixCard
-                pas={pasForPitchMixUnderPitchingTable}
-                players={players}
-                pitchEvents={pitchEventsForPitchMixCard}
-                distributionPitchEvents={distributionPitchEventsForPitchMixCard}
-                compact
-                currentPitcherId={pitcherId}
-                inning={inning}
-                inningHalf={inningHalf}
-                onPitchTypeClick={setStatPitchType}
-                onPitchesByInningClick={setPitchesByInningModalPitcherId}
-                hideTypeMix={!isOurPitcherOnMound}
-                onNameClick={
-                  batterId && pitcherId ? () => setMatchupGlanceOpen(true) : undefined
-                }
-              />
-            </div>
-            <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:gap-3">
-              <div className="order-1 flex min-h-0 min-w-0 flex-1 flex-col space-y-1.5 lg:order-2">
-            {/* Outcome (left on lg) · Game state + At bat (right on lg). Single column below lg: game → at bat → outcome. */}
-            <div className="grid min-h-0 min-w-0 gap-1.5 lg:grid-cols-2 lg:gap-2 lg:items-start">
-            <div className="min-h-0 min-w-0 space-y-1.5 lg:order-2 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
-            {/* Game state */}
-            <section
-              className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] p-1.5"
-              aria-labelledby="record-h-game-state"
-            >
-              <h4
-                id="record-h-game-state"
-                className="font-display mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text)]"
-              >
-                Game state
-              </h4>
+          <RecordScoreboardBar
+            awayTeam={selectedGame.away_team}
+            homeTeam={selectedGame.home_team}
+            awayRuns={liveAwayRuns}
+            homeRuns={liveHomeRuns}
+            inning={inning}
+            half={inningHalf}
+            outs={outs}
+            balls={displayCountBalls}
+            strikes={displayCountStrikes}
+            bases={[0, 1, 2].map((i) => ({
+              occupied: baseState[i] === "1",
+              name: runnerLastName([runnerOn1bId, runnerOn2bId, runnerOn3bId][i] ?? null),
+            })) as [ScoreboardBase, ScoreboardBase, ScoreboardBase]}
+            batterLabel={selectedBatterEntry ? `${selectedBatterEntry.slot}. ${selectedBatterEntry.name}` : null}
+            batterLine={batterGameLine(allPAsForGame, batterId)}
+            pitcherLabel={selectedPitcher?.name ?? null}
+            pitchCount={pitcherCountToday.pitches + (displayPitchesSeen ?? 0)}
+            strikeCount={pitcherCountToday.strikes + (displayStrikesThrown ?? 0)}
+            padAlert={pitchPadHealthAlert}
+            onChangePitcher={() =>
+              pitchersForDropdown.length === 0 && canQuickAddOpponentPitcher
+                ? setQuickAddPitcherOpen(true)
+                : setPitcherChangeModalOpen(true)
+            }
+            situationEditor={
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3 sm:gap-x-6">
               <label htmlFor="record-inning-select" className="flex min-w-0 flex-col gap-1">
                 <span className="font-heading text-xs font-semibold text-[var(--text)]">Inning</span>
@@ -3387,206 +3431,35 @@ export default function RecordPageClient({
                 </div>
             </div>
             </div>
-            <div className="mt-2 block">
-              <div className="mb-0.5 flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-heading text-xs font-semibold text-[var(--text)]">
-                  Pitcher (
-                  {pitchingSide === "home" ? selectedGame.home_team : selectedGame.away_team})
-                </span>
-                {canQuickAddOpponentPitcher ? (
-                  <button
-                    type="button"
-                    onClick={() => setQuickAddPitcherOpen(true)}
-                    className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
-                  >
-                    + Add pitcher
-                  </button>
-                ) : null}
-              </div>
-              <div className="mt-0.5 flex max-w-md flex-col gap-2 sm:flex-row sm:items-stretch">
-                <div
-                  className="input-tech flex min-h-[44px] flex-1 items-center px-3 py-2 text-sm text-[var(--text)]"
-                  role="status"
-                aria-label="Current pitcher"
-              >
-                  <span className="min-w-0 truncate">
-                {pitchersForDropdown.length === 0 ? (
-                      "No pitchers on roster"
-                    ) : !selectedPitcher ? (
-                      "—"
-                    ) : (
-                      <>
-                        <span className="text-[var(--text)]">{selectedPitcher.name}</span>
-                        {pitcherReadOnlyAccentSuffix ? (
-                          <span className="font-semibold text-[var(--accent)]">
-                            {" "}
-                            {pitcherReadOnlyAccentSuffix}
-                          </span>
-                        ) : null}
-                      </>
-                    )}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    pitchersForDropdown.length === 0 && canQuickAddOpponentPitcher
-                      ? setQuickAddPitcherOpen(true)
-                      : setPitcherChangeModalOpen(true)
-                  }
-                  disabled={pitchersForDropdown.length === 0 && !canQuickAddOpponentPitcher}
-                  className="font-display min-h-[44px] shrink-0 rounded-lg border-2 border-[var(--accent)] bg-[var(--accent)]/12 px-4 py-2 text-center text-sm font-semibold tracking-wide text-[var(--accent)] transition hover:bg-[var(--accent)]/22 disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation"
-                >
-                  {pitchersForDropdown.length === 0 && canQuickAddOpponentPitcher
-                    ? "Add pitcher"
-                    : "Change pitcher"}
-                </button>
-              </div>
-              {canQuickAddOpponentPitcher && pitchersForDropdown.length === 0 ? (
-                <p className="mt-1.5 max-w-md text-[10px] leading-snug text-[var(--text-muted)]">
-                  No pitchers tagged for {pitchingTeamForQuickAdd} yet. Use{" "}
-                  <button
-                    type="button"
-                    onClick={() => setQuickAddPitcherOpen(true)}
-                    className="font-medium text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
-                  >
-                    Add pitcher
-                  </button>{" "}
-                  to log this half-inning.
-                </p>
-              ) : null}
-              {showPitcherWarning && (
-                <p className="mt-1 text-[11px] leading-snug text-[var(--warning)]">
-                  {pitchersForDropdown.length === 0
-                    ? "Add at least one pitcher (position P, throwing hand) on the defensive team's roster."
-                    : !pitcherId
-                      ? "Select a pitcher."
-                      : "Selected pitcher needs a throwing hand (L/R) on the player profile."}
-                </p>
-              )}
-            </div>
-            </section>
+            }
+          />
 
-            {/* At bat */}
-            <section
-              className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] p-1.5 sm:p-2"
-              aria-labelledby="record-h-at-bat"
-            >
-              <h4
-                id="record-h-at-bat"
-                className="font-display mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text)]"
+          <div className="card-tech min-w-0 rounded-xl border p-2 sm:p-3">
+            {/*
+              iPad: two independent stacks, so neither column leaves a gap under the other.
+              Wide screens: the stacks dissolve (xl:contents) into three columns:
+              at bat + runners | outcome | pitches. Pitches stay on the right for a right-handed user.
+            */}
+            <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] xl:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_minmax(0,19rem)] xl:grid-rows-[auto_1fr]">
+              <div className="flex min-w-0 flex-col gap-3 md:col-start-2 md:row-start-1 xl:contents">
+              {/* Pitches: the count, the pitch buttons and the sequence */}
+              <section
+                className="min-w-0 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3 xl:col-start-3 xl:row-span-2 xl:row-start-1"
+                aria-labelledby="record-h-pitches"
               >
-                At bat
-              </h4>
-              <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-start sm:gap-3 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:items-start">
-                <div className="min-w-0 space-y-1.5 sm:order-2 sm:self-start lg:sticky lg:top-2 lg:z-20 lg:max-h-[min(calc(100dvh-9rem),42rem)] lg:overflow-y-auto lg:overflow-x-hidden lg:rounded-md lg:bg-[var(--bg-elevated)] lg:px-1.5">
-                  <div className="mb-1 flex min-h-5 shrink-0 items-baseline justify-between gap-2">
-                    <span className="font-heading text-xs font-semibold text-[var(--text)]">Batter</span>
-                    {canQuickAddOpponentPlayer ? (
-                      <button
-                        type="button"
-                        onClick={() => setQuickAddPlayerOpen(true)}
-                        className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
-                        title="Add opponent batter (A)"
-                      >
-                        + Add player
-                      </button>
-                    ) : null}
+                <h3 id="record-h-pitches" className="section-label">
+                  Pitches
+                </h3>
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Count</p>
+                    <p className="font-mono text-4xl font-bold leading-none tabular-nums text-[var(--accent)]" aria-hidden>
+                      {displayCountBalls}–{displayCountStrikes}
+                    </p>
                   </div>
-                    <div className="record-batter-select relative h-10 w-full max-w-[min(100%,18rem)] overflow-hidden rounded-lg border border-[var(--border)] transition-[border-color,box-shadow] focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-dim)]">
-                      <div
-                        className="record-batter-select-display flex h-full min-w-0 items-center gap-1.5 overflow-hidden px-2 pr-8"
-                        aria-hidden
-                      >
-                        {selectedBatterEntry ? (
-                          <>
-                            <span className="w-6 shrink-0 text-center text-sm font-bold tabular-nums text-[var(--accent)]">
-                              {selectedBatterEntry.slot}.
-                            </span>
-                            <span className="record-batter-select-detail min-w-0 truncate text-sm font-medium">
-                              {selectedBatterEntry.name}
-                            </span>
-                            {selectedBatterEntry.jersey ? (
-                              <span className="record-batter-select-detail shrink-0 text-sm font-semibold tabular-nums">
-                                #{selectedBatterEntry.jersey}
-                              </span>
-                            ) : null}
-                            {selectedBatterEntry.bats ? (
-                              <span className="record-batter-select-detail shrink-0 text-sm font-semibold">
-                                {selectedBatterEntry.bats}
-                              </span>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className="text-sm text-[var(--text-muted)]">Select batter</span>
-                        )}
-                      </div>
-                      <select
-                        ref={batterSelectRef}
-                        value={batterId ?? ""}
-                        onChange={(e) => {
-                          const id = e.target.value || null;
-                          setBatterId(id);
-                          if (!id) return;
-                          const order = lineupForBatting.order ?? [];
-                          if (order.length > 0) {
-                            setNextBatterIndexBySide((prev) => ({
-                              ...prev,
-                              [battingSide]: lineupSlotForBatterId(order, id),
-                            }));
-                          } else {
-                            const pickIdx = battersForDropdown.findIndex((p) => p.id === id);
-                            if (pickIdx >= 0) {
-                              setNextBatterIndexBySide((prev) => ({ ...prev, [battingSide]: pickIdx }));
-                            }
-                          }
-                        }}
-                        className="record-batter-select-native absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 touch-manipulation"
-                        aria-label={
-                          selectedBatterEntry
-                            ? `Batter ${selectedBatterEntry.slot}, ${selectedBatterEntry.name}`
-                            : "Batter"
-                        }
-                      >
-                        <option value="">Select batter</option>
-                        {batterSelectEntries.map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {batterSelectOptionText(entry)}
-                          </option>
-                        ))}
-                      </select>
-                      <span
-                        className="pointer-events-none absolute right-2 top-1/2 z-0 -translate-y-1/2 text-[10px] text-[var(--text-muted)]"
-                        aria-hidden
-                      >
-                        ▾
-                      </span>
-                    </div>
-
-                    {canQuickAddOpponentPlayer && batterSelectEntries.length === 0 ? (
-                      <p className="mt-1.5 text-[10px] leading-snug text-[var(--text-muted)]">
-                        No batters tagged for {battingTeamForQuickAdd} yet.{" "}
-                        <button
-                          type="button"
-                          onClick={() => setQuickAddPlayerOpen(true)}
-                          className="font-medium text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
-                        >
-                          Add a player
-                        </button>{" "}
-                        to log this at-bat.
-                      </p>
-                    ) : null}
-
-                <details className="mt-2">
-                  <summary className="mb-0.5 cursor-pointer list-none text-[9px] text-[var(--text-muted)] underline decoration-dotted underline-offset-2 marker:content-none [&::-webkit-details-marker]:hidden">
-                    Pitch log tips
-                  </summary>
-                  <p className="mt-1 text-[9px] leading-snug text-[var(--text-muted)]">
-                    Tap a pitch — count updates live. At 2 strikes you can still tap Called or Whiff for the putaway strike; Foul stays available for two-strike fouls. If you use a pitch log and save a strikeout, log that putaway pitch before saving. Walk / HBP without a log: use Outcome only; clear the log if not logging pitches. FC and sac plays use simplified runner defaults — adjust the diamond if needed.
-                  </p>
-                </details>
-
-                <div className="mt-2 grid w-full min-w-0 max-w-[min(100%,13rem)] grid-cols-3 grid-rows-2 gap-1 sm:gap-1.5">
+                  <p className="text-right text-xs text-[var(--text-muted)]">balls – strikes</p>
+                </div>
+                <div className="grid w-full min-w-0 grid-cols-2 gap-2">
                   {PITCH_LOG_BUTTONS.map(({ outcome, label, title }) => {
                     const lastPitch =
                       draftPitchLog.length > 0
@@ -3617,7 +3490,7 @@ export default function RecordPageClient({
                         title={countBlocked ? blockHint : title}
                         disabled={countBlocked}
                         onClick={() => appendDraftPitch(outcome)}
-                        className={`flex min-h-[40px] w-full touch-manipulation items-center justify-center rounded-md border px-1 py-1.5 text-[11px] font-semibold leading-tight transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[44px] sm:text-xs ${pitchLogOutcomePadClass(outcome)}`}
+                        className={`flex min-h-[68px] w-full touch-manipulation items-center justify-center rounded-lg border-2 px-2 py-2 text-lg font-bold leading-tight transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35 ${pitchLogOutcomePadClass(outcome)}`}
                       >
                         {label}
                     </button>
@@ -3627,7 +3500,7 @@ export default function RecordPageClient({
                       type="button"
                     onClick={undoLastDraftPitch}
                     disabled={draftPitchLog.length === 0}
-                    className={`flex min-h-[40px] w-full touch-manipulation items-center justify-center rounded-md border px-1 py-1.5 text-[11px] font-medium leading-tight transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[44px] sm:text-xs ${PITCH_LOG_UNDO_PAD_CLASS}`}
+                    className={`flex min-h-[44px] w-full touch-manipulation items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium leading-tight transition disabled:cursor-not-allowed disabled:opacity-35 ${PITCH_LOG_UNDO_PAD_CLASS}`}
                   >
                     Undo
                     </button>
@@ -3635,163 +3508,21 @@ export default function RecordPageClient({
                       type="button"
                     onClick={clearDraftPitchLog}
                     disabled={draftPitchLog.length === 0}
-                    className={`flex min-h-[40px] w-full touch-manipulation items-center justify-center rounded-md border px-1 py-1.5 text-[11px] font-medium leading-tight transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-[44px] sm:text-xs ${PITCH_LOG_CLEAR_PAD_CLASS}`}
+                    className={`flex min-h-[44px] w-full touch-manipulation items-center justify-center rounded-lg border px-2 py-1.5 text-sm font-medium leading-tight transition disabled:cursor-not-allowed disabled:opacity-35 ${PITCH_LOG_CLEAR_PAD_CLASS}`}
                   >
                     Clear
                     </button>
               </div>
-
-                <div
-                  role="status"
-                  aria-live="polite"
-                  aria-label={`Count ${displayCountBalls}-${displayCountStrikes}, ${displayPitchesSeen ?? "—"} pitches, ${displayStrikesThrown ?? "—"} strikes thrown`}
-                  className="mt-2"
-                >
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text)]">
-                    {pitchTotalsFromLog ? "Pitch totals (from log)" : "Totals only (no pitch log)"}
+                {pitchTotalsFromLog ? (
+                  <p className="text-sm text-[var(--text-muted)]" role="status" aria-live="polite">
+                    <span className="font-semibold tabular-nums text-[var(--text)]">{displayPitchesSeen ?? 0}</span>{" "}
+                    {displayPitchesSeen === 1 ? "pitch" : "pitches"} ·{" "}
+                    <span className="font-semibold tabular-nums text-[var(--text)]">{displayStrikesThrown ?? 0}</span>{" "}
+                    {displayStrikesThrown === 1 ? "strike" : "strikes"} · First pitch{" "}
+                    <span className="font-semibold text-[var(--text)]">{displayFirstPitchStrikeLabel}</span>
                   </p>
-                  <div className="mt-1 flex flex-wrap items-end gap-3 sm:gap-4">
-                    <label className="flex flex-col gap-0.5 text-[11px] text-[var(--text)]">
-                      B
-                  <input
-                        type="number"
-                        min={0}
-                        max={3}
-                        readOnly={pitchTotalsFromLog}
-                        value={pitchTotalsFromLog ? displayCountBalls : countBalls}
-                        onChange={
-                          pitchTotalsFromLog
-                            ? undefined
-                            : (e) => {
-                                const v = Math.max(0, Math.min(3, Number(e.target.value) || 0));
-                                if (countBalls === 0 && countStrikes === 0) {
-                                  if (v > 0) setFirstCountFromZero("ball");
-                                  else setFirstCountFromZero(null);
-                                } else if (v === 0 && countStrikes === 0 && countBalls > 0) {
-                                  setFirstCountFromZero(null);
-                                }
-                                setCountBalls(v);
-                              }
-                        }
-                        className={`input-tech input-no-spinner h-9 w-11 px-1 text-center text-sm tabular-nums ${
-                          pitchTotalsFromLog ? "cursor-default bg-[var(--bg-base)] text-[var(--text)]" : ""
-                        }`}
-                        aria-label="Balls in count"
-                      />
-                </label>
-                    <label className="flex flex-col gap-0.5 text-[11px] text-[var(--text)]">
-                      S
-                      <input
-                        type="number"
-                        min={0}
-                        max={pitchTotalsFromLog ? 3 : 2}
-                        readOnly={pitchTotalsFromLog}
-                        value={pitchTotalsFromLog ? displayCountStrikes : countStrikes}
-                        onChange={
-                          pitchTotalsFromLog
-                            ? undefined
-                            : (e) => {
-                                const v = Math.max(0, Math.min(2, Number(e.target.value) || 0));
-                                if (countBalls === 0 && countStrikes === 0) {
-                                  if (v > 0) setFirstCountFromZero("strike");
-                                  else setFirstCountFromZero(null);
-                                } else if (v === 0 && countBalls === 0 && countStrikes > 0) {
-                                  setFirstCountFromZero(null);
-                                }
-                                setCountStrikes(v);
-                              }
-                        }
-                        className={`input-tech input-no-spinner h-9 w-11 px-1 text-center text-sm tabular-nums ${
-                          pitchTotalsFromLog ? "cursor-default bg-[var(--bg-base)] text-[var(--text)]" : ""
-                        }`}
-                        aria-label="Strikes in count"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-0.5 text-[11px] text-[var(--text)]">
-                      Pitches
-                  <input
-                    type="number"
-                    min={0}
-                        readOnly={pitchTotalsFromLog}
-                        value={
-                          pitchTotalsFromLog
-                            ? displayPitchesSeen ?? 0
-                            : pitchesSeen === ""
-                              ? ""
-                              : pitchesSeen
-                        }
-                        onChange={
-                          pitchTotalsFromLog
-                            ? undefined
-                            : (e) =>
-                                setPitchesSeen(
-                                  e.target.value === "" ? "" : Math.max(0, Number(e.target.value))
-                                )
-                        }
-                        className={`input-tech input-no-spinner h-9 w-12 px-1 text-center text-sm tabular-nums ${
-                          pitchTotalsFromLog ? "cursor-default bg-[var(--bg-base)] text-[var(--text)]" : ""
-                        }`}
-                    aria-label="Pitches seen"
-                  />
-                    </label>
-                    <label className="flex flex-col gap-0.5 text-[11px] text-[var(--text)]">
-                      Strikes thr.
-                      <input
-                        type="number"
-                        min={0}
-                        readOnly={pitchTotalsFromLog}
-                        value={
-                          pitchTotalsFromLog
-                            ? displayStrikesThrown ?? 0
-                            : strikesThrown === ""
-                              ? ""
-                              : strikesThrown
-                        }
-                        onChange={
-                          pitchTotalsFromLog
-                            ? undefined
-                            : (e) =>
-                                setStrikesThrown(
-                                  e.target.value === "" ? "" : Math.max(0, Number(e.target.value))
-                                )
-                        }
-                        className={`input-tech input-no-spinner h-9 w-12 px-1 text-center text-sm tabular-nums ${
-                          pitchTotalsFromLog ? "cursor-default bg-[var(--bg-base)] text-[var(--text)]" : ""
-                        }`}
-                        aria-label="Strikes thrown"
-                      />
-                    </label>
-                </div>
-                  {!pitchTotalsFromLog && showPitchesWarning && (
-                    <p className="mt-1.5 text-[11px] leading-snug text-[var(--warning)]">
-                    Pitches seen is required.
-                  </p>
-                )}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`text-xs font-semibold ${
-                        displayFirstPitchStrikeLabel !== "—"
-                          ? "text-[var(--accent)]"
-                          : "text-[var(--text-muted)]"
-                      }`}
-                    >
-                      First pitch (FPS%): {displayFirstPitchStrikeLabel}
-                    </span>
-              </div>
-            </div>
-            </div>
-
-                <div className="flex min-h-0 min-w-0 flex-col sm:order-1">
-                  <div className="mb-1 flex min-h-5 shrink-0 items-baseline justify-between gap-2">
-                    <span className="font-heading text-xs font-semibold text-[var(--text)]">
-                      Sequence
-                    </span>
-                    {selectedGameId ? (
-                      <span className="shrink-0 text-[9px] tabular-nums text-[var(--text-muted)]">
-                        {coachPitchesLoading ? "…" : `${coachPitchRows.length} on iPad`}
-                      </span>
-                    ) : null}
-                  </div>
+                ) : null}
+                <div className="flex min-h-0 min-w-0 flex-col">
                   <div
                     ref={pitchSequenceScrollRef}
                     className={`mt-1 min-h-0 ${
@@ -3881,7 +3612,7 @@ export default function RecordPageClient({
                         draftPitchSequenceSummary.pitches_seen > mergedSequenceLength && (
                           <li>
                             <div
-                              className={`${PITCH_SEQUENCE_ROW_CLASS} gap-1.5 border border-dashed border-[var(--accent)]/45 bg-[var(--accent-dim)]/10 text-[10px] text-[var(--text-muted)]`}
+                              className={`${PITCH_SEQUENCE_ROW_CLASS} gap-1.5 border border-dashed border-[var(--accent)]/45 bg-[var(--accent-dim)]/10 text-xs text-[var(--text-muted)]`}
                             >
                               <span className="font-medium text-[var(--accent)]">
                                 {resultImpliesBattedBallInPlay(result)
@@ -3900,35 +3631,206 @@ export default function RecordPageClient({
                         )}
                       <li ref={pitchSequenceEndRef} className="h-px shrink-0 overflow-hidden" aria-hidden />
                     </ul>
-                  ) : !selectedGameId ? (
-                    <p className="py-2 text-[11px] leading-snug text-[var(--text-muted)]">
-                      Tap Ball, Called, Whiff, or Foul — each pitch appears here.
-                    </p>
-                  ) : (
-                    <p className="py-1 text-[10px] leading-snug text-[var(--text-muted)]">
-                      Log a pitch on the pad or on the iPad — each pitch appears here (type from coach, result from
-                      pad).
-                        </p>
-                      )}
+                  ) : null}
                   </div>
                 </div>
-              </div>
-            </section>
-            </div>
+              </section>
 
-            {/* Outcome */}
-            <section
-              className="min-h-0 rounded border border-[var(--border)] bg-[var(--bg-elevated)] p-2 sm:p-3 lg:order-1 lg:sticky lg:top-2 lg:z-20 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto lg:overscroll-contain"
-              aria-labelledby="record-h-outcome"
-            >
-              <h4
-                id="record-h-outcome"
-                className="scroll-mt-20 font-display mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text)]"
+              {/* At bat: batter and pitcher (both advance on their own; change here when needed) */}
+              <section
+                className="min-w-0 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3 xl:col-start-1 xl:row-start-1"
+                aria-labelledby="record-h-at-bat"
               >
-                Outcome
-              </h4>
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5">
+                <h3 id="record-h-at-bat" className="section-label">
+                  At bat
+                </h3>
+                <div>
+                  <div className="mb-1 flex min-h-5 shrink-0 items-baseline justify-between gap-2">
+                    <span className="font-heading text-xs font-semibold text-[var(--text)]">Batter</span>
+                    {canQuickAddOpponentPlayer ? (
+                      <button
+                        type="button"
+                        onClick={() => setQuickAddPlayerOpen(true)}
+                        className="shrink-0 text-xs font-semibold uppercase tracking-wide text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
+                        title="Add opponent batter (A)"
+                      >
+                        + Add player
+                      </button>
+                    ) : null}
+                  </div>
+                    <div className="record-batter-select relative h-10 w-full max-w-[min(100%,18rem)] overflow-hidden rounded-lg border border-[var(--border)] transition-[border-color,box-shadow] focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-dim)]">
+                      <div
+                        className="record-batter-select-display flex h-full min-w-0 items-center gap-1.5 overflow-hidden px-2 pr-8"
+                        aria-hidden
+                      >
+                        {selectedBatterEntry ? (
+                          <>
+                            <span className="w-6 shrink-0 text-center text-sm font-bold tabular-nums text-[var(--accent)]">
+                              {selectedBatterEntry.slot}.
+                            </span>
+                            <span className="record-batter-select-detail min-w-0 truncate text-sm font-medium">
+                              {selectedBatterEntry.name}
+                            </span>
+                            {selectedBatterEntry.jersey ? (
+                              <span className="record-batter-select-detail shrink-0 text-sm font-semibold tabular-nums">
+                                #{selectedBatterEntry.jersey}
+                              </span>
+                            ) : null}
+                            {selectedBatterEntry.bats ? (
+                              <span className="record-batter-select-detail shrink-0 text-sm font-semibold">
+                                {selectedBatterEntry.bats}
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          <span className="text-sm text-[var(--text-muted)]">Select batter</span>
+                        )}
+                      </div>
+                      <select
+                        ref={batterSelectRef}
+                        value={batterId ?? ""}
+                        onChange={(e) => {
+                          const id = e.target.value || null;
+                          setBatterId(id);
+                          if (!id) return;
+                          const order = lineupForBatting.order ?? [];
+                          if (order.length > 0) {
+                            setNextBatterIndexBySide((prev) => ({
+                              ...prev,
+                              [battingSide]: lineupSlotForBatterId(order, id),
+                            }));
+                          } else {
+                            const pickIdx = battersForDropdown.findIndex((p) => p.id === id);
+                            if (pickIdx >= 0) {
+                              setNextBatterIndexBySide((prev) => ({ ...prev, [battingSide]: pickIdx }));
+                            }
+                          }
+                        }}
+                        className="record-batter-select-native absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 touch-manipulation"
+                        aria-label={
+                          selectedBatterEntry
+                            ? `Batter ${selectedBatterEntry.slot}, ${selectedBatterEntry.name}`
+                            : "Batter"
+                        }
+                      >
+                        <option value="">Select batter</option>
+                        {batterSelectEntries.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {batterSelectOptionText(entry)}
+                          </option>
+                        ))}
+                      </select>
+                      <span
+                        className="pointer-events-none absolute right-2 top-1/2 z-0 -translate-y-1/2 text-xs text-[var(--text-muted)]"
+                        aria-hidden
+                      >
+                        ▾
+                      </span>
+                    </div>
+
+                    {canQuickAddOpponentPlayer && batterSelectEntries.length === 0 ? (
+                      <p className="mt-1.5 text-xs leading-snug text-[var(--text-muted)]">
+                        No batters tagged for {battingTeamForQuickAdd} yet.{" "}
+                        <button
+                          type="button"
+                          onClick={() => setQuickAddPlayerOpen(true)}
+                          className="font-medium text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
+                        >
+                          Add a player
+                        </button>{" "}
+                        to log this at-bat.
+                      </p>
+                    ) : null}
+                </div>
+            <div className="block">
+              <div className="mb-0.5 flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-heading text-xs font-semibold text-[var(--text)]">
+                  Pitcher (
+                  {pitchingSide === "home" ? selectedGame.home_team : selectedGame.away_team})
+                </span>
+                {canQuickAddOpponentPitcher ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuickAddPitcherOpen(true)}
+                    className="shrink-0 text-xs font-semibold uppercase tracking-wide text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
+                  >
+                    + Add pitcher
+                  </button>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  pitchersForDropdown.length === 0 && canQuickAddOpponentPitcher
+                    ? setQuickAddPitcherOpen(true)
+                    : setPitcherChangeModalOpen(true)
+                }
+                disabled={pitchersForDropdown.length === 0 && !canQuickAddOpponentPitcher}
+                aria-label={
+                  selectedPitcher
+                    ? `Pitcher ${selectedPitcher.name}. Change pitcher`
+                    : pitchersForDropdown.length === 0 && canQuickAddOpponentPitcher
+                      ? "Add pitcher"
+                      : "Choose pitcher"
+                }
+                className="mt-0.5 flex min-h-[44px] w-full min-w-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-input)] px-3 py-2 text-left text-sm transition hover:border-[var(--accent)] focus-visible:border-[var(--accent)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {pitchersForDropdown.length === 0 ? (
+                    <span className="text-[var(--text-muted)]">No pitchers on roster</span>
+                  ) : !selectedPitcher ? (
+                    <span className="text-[var(--text-muted)]">Choose pitcher</span>
+                  ) : (
+                    <>
+                      <span className="font-medium text-[var(--text)]">{selectedPitcher.name}</span>
+                      {pitcherReadOnlyAccentSuffix ? (
+                        <span className="font-semibold text-[var(--accent)]"> {pitcherReadOnlyAccentSuffix}</span>
+                      ) : null}
+                    </>
+                  )}
+                </span>
+                <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--accent)]">
+                  {pitchersForDropdown.length === 0 && canQuickAddOpponentPitcher ? "Add" : "Change"}
+                  <ChevronRight className="h-4 w-4" aria-hidden />
+                </span>
+              </button>
+              {canQuickAddOpponentPitcher && pitchersForDropdown.length === 0 ? (
+                <p className="mt-1.5 max-w-md text-xs leading-snug text-[var(--text-muted)]">
+                  No pitchers tagged for {pitchingTeamForQuickAdd} yet. Use{" "}
+                  <button
+                    type="button"
+                    onClick={() => setQuickAddPitcherOpen(true)}
+                    className="font-medium text-[var(--accent)] underline decoration-dotted underline-offset-2 hover:opacity-90"
+                  >
+                    Add pitcher
+                  </button>{" "}
+                  to log this half-inning.
+                </p>
+              ) : null}
+              {showPitcherWarning && (
+                <p className="mt-1 text-xs leading-snug text-[var(--warning)]">
+                  {pitchersForDropdown.length === 0
+                    ? "Add at least one pitcher (position P, throwing hand) on the defensive team's roster."
+                    : !pitcherId
+                      ? "Select a pitcher."
+                      : "Selected pitcher needs a throwing hand (L/R) on the player profile."}
+                </p>
+              )}
+            </div>
+              </section>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-3 md:col-start-1 md:row-start-1 xl:contents">
+              {/* 2. Outcome: what happened, where the ball went, who scored */}
+              <section
+                className="@container min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3 xl:col-start-2 xl:row-span-2 xl:row-start-1"
+                aria-labelledby="record-h-outcome"
+              >
+                <h3 id="record-h-outcome" className="section-label scroll-mt-24 mb-3">
+                  Outcome
+                </h3>
+                <div className="space-y-5">
+                <div className="grid grid-cols-1 gap-5 @xl:grid-cols-2 @xl:gap-x-6">
                     {(["Hits", "Outs", "Reach", "Other"] as const).map((label) => {
                         const group = RESULT_GROUPS.find((g) => g.label === label);
                         if (!group) return null;
@@ -3939,13 +3841,13 @@ export default function RecordPageClient({
                           : label === "Outs"
                             ? "grid grid-cols-2 gap-2 sm:grid-cols-4"
                             : label === "Reach"
-                              ? "flex flex-wrap gap-2"
+                              ? "grid grid-cols-3 gap-2"
                               : label === "Other"
                                 ? "grid grid-cols-2 gap-2"
                                 : "grid grid-cols-3 gap-2";
                         return (
                         <div key={group.label} className="min-w-0">
-                          <span className="mb-2.5 block font-heading text-xs font-semibold text-[var(--text)]">
+                          <span className="mb-2 block text-sm font-semibold text-[var(--text)]">
                             {group.label}
                           </span>
                           <div className={gridClass}>
@@ -3979,7 +3881,7 @@ export default function RecordPageClient({
                               const spanFull = label === "Reach" && opt.value === "reached_on_error";
                               const selected = result === opt.value;
                               const inactive = disabled
-                                ? "cursor-not-allowed border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] opacity-60"
+                                ? "cursor-not-allowed border-dashed border-[var(--border)] bg-transparent text-[var(--text-muted)] opacity-40"
                                 : selected
                                   ? "cursor-pointer border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-base)] hover:opacity-90"
                                   : "cursor-pointer border-[var(--border)] bg-[var(--bg-input)] text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--bg-elevated)]";
@@ -4011,12 +3913,8 @@ export default function RecordPageClient({
                                       setResult(opt.value);
                                     }
                                   }}
-                                  className={`min-h-[42px] rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:min-h-[44px] sm:px-2.5 sm:text-sm ${inactive} ${
-                                    label === "Hits" || label === "Outs" || label === "Other"
-                                      ? "w-full"
-                                      : spanFull
-                                        ? "min-w-[12rem] flex-1 basis-full sm:basis-auto sm:min-w-[14rem]"
-                                        : "min-w-[3rem] flex-1 basis-[calc(50%-0.25rem)] sm:basis-auto sm:min-w-[3.25rem]"
+                                  className={`min-h-[50px] rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:px-2.5 sm:text-sm ${inactive} ${
+                                    spanFull ? "col-span-3 w-full" : "w-full"
                                     }`}
                                   >
                                     {opt.label}
@@ -4038,7 +3936,7 @@ export default function RecordPageClient({
                                 onClick={() => {
                                   setErrorFielderModalMode("hit");
                                 }}
-                                className={`min-h-[42px] w-full rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:min-h-[44px] sm:px-2.5 sm:text-sm ${
+                                className={`min-h-[50px] w-full rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:px-2.5 sm:text-sm ${
                                   errorFielderIds.length > 0
                                     ? "cursor-pointer border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-base)] hover:opacity-90"
                                     : "cursor-pointer border-[var(--border)] bg-[var(--bg-input)] text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--bg-elevated)]"
@@ -4049,7 +3947,7 @@ export default function RecordPageClient({
                             ) : null}
                             </div>
                           {label === "Other" && errorFielderIds.length > 0 ? (
-                            <p className="mt-2 text-[10px] leading-snug text-[var(--text-muted)]">
+                            <p className="mt-2 text-xs leading-snug text-[var(--text-muted)]">
                               E: {errorFielderDisplayNames.join(", ")}
                               <button
                                 type="button"
@@ -4064,11 +3962,14 @@ export default function RecordPageClient({
                         );
                       })}
                 </div>
-
+                {outcomeBlockNotes.length > 0 ? (
+                  <p className="text-xs leading-relaxed text-[var(--text-muted)]">{outcomeBlockNotes.join(" ")}</p>
+                ) : null}
+                {result != null && RESULT_ALLOWS_HIT_DIRECTION.has(result) ? (
                 <div className="border-t border-[var(--border)]/55 pt-5">
-                  <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
+                  <div className="flex min-w-0 flex-col gap-5 @xl:flex-row @xl:items-start @xl:gap-6">
                     <div className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text)]">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text)]">
                         Hit direction
                       </span>
                       <div className="mt-2 grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -4083,7 +3984,7 @@ export default function RecordPageClient({
                             onClick={() =>
                               setHitDirection((h) => (h === value ? null : value))
                             }
-                            className={`min-h-[42px] w-full cursor-pointer rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:min-h-[44px] sm:px-3 sm:text-sm ${
+                            className={`min-h-[50px] w-full cursor-pointer rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:px-3 sm:text-sm ${
                               span ? "col-span-2" : ""
                             } ${
                                 hitDirection === value
@@ -4096,14 +3997,14 @@ export default function RecordPageClient({
                           ))}
                         </div>
                         {showHitDirectionWarning && (
-                        <p className="mt-2 text-[11px] leading-snug text-[var(--warning)]">
+                        <p className="mt-2 text-xs leading-snug text-[var(--warning)]">
                             Choose pull, middle, or oppo for this base hit.
                           </p>
                         )}
                       </div>
 
                     <div className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text)]">
+                      <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text)]">
                         Batted ball (GB / LD / FB / IFF)
                       </span>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:gap-2.5">
@@ -4115,7 +4016,7 @@ export default function RecordPageClient({
                             onClick={() =>
                               setBattedBallType((t) => (t === value ? null : value))
                             }
-                            className={`min-h-[42px] w-full cursor-pointer rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:min-h-[44px] sm:px-2.5 sm:text-sm ${
+                            className={`min-h-[50px] w-full cursor-pointer rounded-lg border-2 px-2 py-2 text-center text-xs font-semibold transition duration-200 touch-manipulation sm:px-2.5 sm:text-sm ${
                               battedBallType === value
                                 ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-base)] hover:opacity-90"
                                 : "border-[var(--border)] bg-[var(--bg-input)] text-[var(--text)] hover:border-[var(--accent)] hover:bg-[var(--bg-elevated)]"
@@ -4126,16 +4027,16 @@ export default function RecordPageClient({
                         ))}
                       </div>
                       {showBattedBallTypeWarning && (
-                        <p className="mt-2 text-[11px] leading-snug text-[var(--warning)]">
+                        <p className="mt-2 text-xs leading-snug text-[var(--warning)]">
                           Choose GB, LD, FB, or IFF for this ball in play.
                         </p>
                       )}
                     </div>
                   </div>
                 </div>
-
+                ) : null}
                 <div className="border-t border-[var(--border)]/55 pt-5">
-                  <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start sm:gap-x-6 sm:gap-y-2">
+                  <div className="grid min-w-0 grid-cols-1 gap-4 @xl:grid-cols-[auto_minmax(0,1fr)] @xl:items-start @xl:gap-x-6 @xl:gap-y-2">
                     <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5 sm:pt-1">
                       <span className="font-heading text-xs font-semibold text-[var(--text)]">RBI</span>
                       <input
@@ -4216,7 +4117,7 @@ export default function RecordPageClient({
                                       }`}
                                     >
                                       <span
-                                        className={`block text-[10px] font-medium uppercase tracking-wide ${
+                                        className={`block text-xs font-medium uppercase tracking-wide ${
                                           selected
                                             ? "text-[var(--bg-base)]/85"
                                             : "text-[var(--text-muted)]"
@@ -4261,7 +4162,7 @@ export default function RecordPageClient({
                                       reachedOnError) ? (
                                       reachedOnError ? (
                                         <span
-                                          className="inline-flex min-h-[28px] items-center rounded-md border border-[var(--danger)]/85 bg-[var(--danger-dim)] px-2 text-[11px] font-bold text-[var(--danger)]"
+                                          className="inline-flex min-h-[28px] items-center rounded-md border border-[var(--danger)]/85 bg-[var(--danger-dim)] px-2 text-xs font-bold text-[var(--danger)]"
                                           title="Reached on error — this run is unearned vs pitcher ERA"
                                         >
                                           UE
@@ -4280,7 +4181,7 @@ export default function RecordPageClient({
                                                 prev.filter((i) => i !== id)
                                               )
                                             }
-                                            className={`min-h-[28px] min-w-[2rem] rounded-md border px-2 text-[11px] font-bold tabular-nums transition touch-manipulation ${
+                                            className={`min-h-[28px] min-w-[2rem] rounded-md border px-2 text-xs font-bold tabular-nums transition touch-manipulation ${
                                               !unearned
                                                 ? "border-[var(--accent)] bg-[var(--accent)]/25 text-[var(--accent)]"
                                                 : "border-[var(--border)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:border-[var(--accent)]/50"
@@ -4298,7 +4199,7 @@ export default function RecordPageClient({
                                                   : [...prev, id]
                                               )
                                             }
-                                            className={`min-h-[28px] min-w-[2.25rem] rounded-md border px-2 text-[11px] font-bold tabular-nums transition touch-manipulation ${
+                                            className={`min-h-[28px] min-w-[2.25rem] rounded-md border px-2 text-xs font-bold tabular-nums transition touch-manipulation ${
                                               unearned
                                                 ? "border-[var(--danger)]/85 bg-[var(--danger-dim)] text-[var(--danger)]"
                                                 : "border-[var(--border)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:border-[var(--danger)]/35"
@@ -4314,7 +4215,7 @@ export default function RecordPageClient({
                               })}
                             </div>
                           ) : (
-                            <p className="text-[11px] text-[var(--text-muted)]">
+                            <p className="text-xs text-[var(--text-muted)]">
                               Put runners on base (Runners) or pick a batter to enable quick picks.
                             </p>
                           )}
@@ -4322,93 +4223,19 @@ export default function RecordPageClient({
                     </div>
                   </div>
                 </div>
-              </div>
-            </section>
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowDetails(!showDetails)}
-                className="cursor-pointer text-[11px] font-medium text-[var(--accent)] hover:underline"
-              >
-                {showDetails ? "âˆ’ Hide details" : "+ Add details (play, notes)"}
-              </button>
-              {showDetails && (
-                <div className="mt-1 grid grid-cols-1 gap-1 rounded border border-[var(--border)] bg-[var(--bg-elevated)] p-1.5 sm:grid-cols-2">
-                  <div className="space-y-0.5">
-                    <span className="font-heading text-xs font-semibold text-[var(--text)]">Play</span>
-                    <div className="mt-0.5 grid grid-cols-7 gap-2">
-                      {PLAY_PRESETS.map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setPlayNote(playNote === p ? "" : p)}
-                          className={`flex min-h-[44px] w-full min-w-0 cursor-pointer items-center justify-center rounded-lg border-2 px-1 py-2 text-center text-xs font-medium transition duration-200 touch-manipulation sm:px-2 sm:text-sm ${
-                            playNote === p
-                              ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--bg-base)]"
-                              : "border-[var(--border)] bg-transparent text-[var(--text-muted)] hover:border-[var(--accent)]/50"
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      value={playNote}
-                      onChange={(e) => setPlayNote(e.target.value)}
-                      onBlur={() => {
-                        const raw = playNote.trim();
-                        if (!raw) return;
-                        const dashed = formatPlayWithDashes(raw);
-                        if (dashed) {
-                          setPlayNote(dashed);
-                          return;
-                        }
-                        const key = raw.toLowerCase();
-                        if (PLAY_ABBREVIATIONS[key]) {
-                          setPlayNote(PLAY_ABBREVIATIONS[key]);
-                        }
-                      }}
-                      className="input-tech mt-0.5 block w-full px-1.5 py-0.5 text-xs"
-                      placeholder="6-4-3, F8, dp…"
-                      aria-label="Play description"
-                    />
-                  </div>
-                  <label className="space-y-0.5">
-                    <span className="font-heading text-xs font-semibold text-[var(--text)]">Notes</span>
-                    <input
-                      type="text"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      className="input-tech mt-0.5 block w-full px-1.5 py-0.5 text-xs"
-                      placeholder="Optional"
-                    />
-                  </label>
                 </div>
-              )}
-            </div>
+              </section>
 
-            <RecordPrimaryActions
-              hasLastPa={Boolean(lastPA)}
-              destructivePending={destructivePending}
-              saving={saving}
-              savePaDisabled={savePaDisabled}
-              clearingPAs={clearingPAs}
-              isDemoGame={isDemoMode()}
-              onUndoLastPa={requestUndoLastPA}
-              onSubstitution={() => setSubstitutionModalOpen(true)}
-              onClearPas={() => setDestructiveConfirm("clearGamePas")}
-              onSave={handleSave}
-            />
-            </div>
-              <div className="order-2 w-full max-w-[300px] shrink-0 self-start lg:order-1 lg:min-w-[260px]">
-                <section className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] p-1.5">
-                  <h4 className="font-display mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text)]">
-                    Runners
-                  </h4>
-                  <div className="mt-0.5">
+              {/* 3. Runners: who is on, and where they end up after this play */}
+              <section
+                className="@container min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-3 xl:col-start-1 xl:row-start-2"
+                aria-labelledby="record-h-runners"
+              >
+                <h3 id="record-h-runners" className="section-label mb-2">
+                  Runners
+                </h3>
+                <div className="flex flex-col gap-3 @lg:flex-row @lg:items-start @lg:gap-5">
+                <div className="mx-auto w-full max-w-[260px] shrink-0 @lg:mx-0">
                     <BaseStateSelector
                       value={baseState}
                       onChange={setBaseState}
@@ -4426,11 +4253,89 @@ export default function RecordPageClient({
                           : undefined
                       }
                     />
+                </div>
+                {playPreview ? (
+                  <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent)]/8 px-3 py-2 text-sm @lg:mt-8 @lg:flex-1" role="status">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">After this play</p>
+                    {playPreview.sideRetired ? (
+                      <p className="mt-1 font-semibold text-[var(--text)]">3 outs: side retired</p>
+                    ) : (
+                      <>
+                        <p className="mt-1 font-semibold text-[var(--text)]">
+                          {playPreview.outs} out{playPreview.outs === 1 ? "" : "s"}
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-[var(--text-muted)]">
+                          {(["1st", "2nd", "3rd"] as const).map((base, i) => (
+                            <li key={base}>
+                              {base}:{" "}
+                              <span className="text-[var(--text)]">{runnerLastName(playPreview.runners[i] ?? null) ?? "—"}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">Fix the diamond before saving if the play went differently.</p>
                   </div>
-                </section>
+                ) : null}
+                </div>
+              </section>
               </div>
             </div>
+
+            <div className="mt-3">
+            <RecordPrimaryActions
+              hasLastPa={Boolean(lastPA)}
+              destructivePending={destructivePending}
+              saving={saving}
+              savePaDisabled={savePaDisabled}
+              saveBlockedReason={saveBlockedReason}
+              isDemoGame={isDemoMode()}
+              onUndoLastPa={requestUndoLastPA}
+              onSubstitution={() => setSubstitutionModalOpen(true)}
+              onSave={handleSave}
+            />
+            </div>
           </div>
+
+          <details className="card-tech group rounded-xl border">
+            <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 px-3 [&::-webkit-details-marker]:hidden">
+              <span className="section-label">Matchup stats</span>
+              <span className="text-xs text-[var(--text-muted)]">
+                Pitch mix, rates and two-strike numbers for this batter and pitcher
+              </span>
+            </summary>
+            <div className="border-t border-[var(--border)] p-2">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-stretch lg:gap-4">
+              <CurrentBatterPitchDataCard
+                batterName={currentBatterPitchDataName}
+                pas={pasForCurrentBatterPitchData}
+                pitchEvents={pitchEventsForCurrentBatter}
+                distributionPitchEvents={distributionPitchEventsForCurrentBatter}
+                compact
+                hideTypeMix={isOurBatterAtPlate}
+                onNameClick={
+                  batterId && pitcherId ? () => setMatchupGlanceOpen(true) : undefined
+                }
+              />
+              <BattingPitchMixCard
+                pas={pasForPitchMixUnderPitchingTable}
+                players={players}
+                pitchEvents={pitchEventsForPitchMixCard}
+                distributionPitchEvents={distributionPitchEventsForPitchMixCard}
+                compact
+                currentPitcherId={pitcherId}
+                inning={inning}
+                inningHalf={inningHalf}
+                onPitchTypeClick={setStatPitchType}
+                onPitchesByInningClick={setPitchesByInningModalPitcherId}
+                hideTypeMix={!isOurPitcherOnMound}
+                onNameClick={
+                  batterId && pitcherId ? () => setMatchupGlanceOpen(true) : undefined
+                }
+              />
+            </div>
+            </div>
+          </details>
 
           <div className="mt-3">
             <BoxScoreLine

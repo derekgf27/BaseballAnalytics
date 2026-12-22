@@ -2,6 +2,8 @@
  * Shared types — event-first model. No aggregate stat types stored.
  */
 
+import type { ClubId } from "./clubs";
+
 export type BaseState = string; // "000" | "100" | "010" | "001" | "110" | "101" | "011" | "111"
 
 export type PAResult =
@@ -71,6 +73,8 @@ export interface Game {
   pitch_tracker_balls?: number | null;
   /** PA count strikes (0–3) on Record — coach pad follows this. */
   pitch_tracker_strikes?: number | null;
+  /** Club whose season this game belongs to; set on insert from the sidebar pick. */
+  club?: ClubId;
   created_at?: string;
 }
 
@@ -98,6 +102,8 @@ export interface Player {
   staff_notes?: string | null;
   /** Kept in sync with `roster_status === 'active'` for legacy queries. */
   is_active?: boolean;
+  /** Club whose data this player belongs to (opponents carry the club that tracks them). */
+  club?: ClubId;
   created_at?: string;
 }
 

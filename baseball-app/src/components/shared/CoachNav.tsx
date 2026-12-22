@@ -3,6 +3,7 @@
 import { type ReactNode } from "react";
 import { ChartLine, CircleDot, ClipboardList, Crosshair, LayoutDashboard, Users } from "lucide-react";
 import { SidebarShell } from "./SidebarShell";
+import type { ClubId } from "@/lib/clubs";
 import { PortalNavLinks, type PortalNavLink } from "./PortalNavLinks";
 
 const LINKS: readonly PortalNavLink[] = [
@@ -14,7 +15,7 @@ const LINKS: readonly PortalNavLink[] = [
   { href: "/coach/stats", label: "Stats", icon: ChartLine },
 ];
 
-export function CoachNav({ footer }: { footer?: ReactNode }) {
+export function CoachNav({ footer, club }: { footer?: ReactNode; club?: ClubId }) {
   return (
     <SidebarShell
       title="Coach"
@@ -23,6 +24,7 @@ export function CoachNav({ footer }: { footer?: ReactNode }) {
       navId="coach-sidebar-nav"
       ariaLabel="Coach navigation"
       footer={footer}
+      club={club}
     >
       {(ctx) => <PortalNavLinks {...ctx} links={LINKS} linkClassName="sidebar-link-coach" />}
     </SidebarShell>

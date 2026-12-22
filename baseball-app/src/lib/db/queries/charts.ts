@@ -5,6 +5,12 @@ import { getSupabase } from "./client";
 import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
 import { getPlayers } from "./players";
 
+/** Our hitters: club roster, pitchers excluded. Every team batting chart uses this list so totals agree. */
+async function getClubBatterIds(): Promise<Set<string>> {
+  const roster = await getPlayers();
+  return new Set(roster.filter((p) => isClubRosterPlayer(p) && !isPitcherPlayer(p)).map((p) => p.id));
+}
+
 export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
   {
     game_id: string;
@@ -102,7 +108,7 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
     }));
 }
 
-/** PAs with hit_direction for team spray chart (hits and BIP outs). Excludes demo games.
+/** Club hitters' PAs with hit_direction for team spray chart (hits and BIP outs). Opposing hitters are excluded.
  *  Includes batter_id and pitcher_hand for RHB/LHB split (switch hitters inferred: vs LHP → R, vs RHP → L).
  */
 
@@ -111,7 +117,9 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
 > {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const rows = await fetchAllRows<{
+  const clubBatterIds = await getClubBatterIds();
+  if (clubBatterIds.size === 0) return [];
+  const rows = await fetchAllRowsByIds<{
     game_id: string;
     batter_id: string;
     hit_direction: string | null;
@@ -120,7 +128,13 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
     inning: number | null;
     base_state: string | null;
   }>(
-    () => supabase.from("plate_appearances").select("game_id, batter_id, hit_direction, result, pitcher_hand, inning, base_state").order("id"),
+    [...clubBatterIds],
+    (chunk) =>
+      supabase
+        .from("plate_appearances")
+        .select("game_id, batter_id, hit_direction, result, pitcher_hand, inning, base_state")
+        .in("batter_id", chunk)
+        .order("id"),
     { label: "getTeamPlateAppearancesForSpray" }
   );
   return rows.filter(
@@ -156,10 +170,7 @@ export async function getTeamPlateAppearancesForCharts(): Promise<
 > {
   const supabase = await getSupabase();
   if (!supabase) return [];
-  const roster = await getPlayers();
-  const clubBatterIds = new Set(
-    roster.filter((p) => isClubRosterPlayer(p) && !isPitcherPlayer(p)).map((p) => p.id)
-  );
+  const clubBatterIds = await getClubBatterIds();
   if (clubBatterIds.size === 0) return [];
   const rows = await fetchAllRowsByIds<{
     game_id: string;

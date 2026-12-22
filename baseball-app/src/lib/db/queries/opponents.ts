@@ -5,6 +5,7 @@ import {
   uniqueOpponentNames,
 } from "@/lib/opponentUtils";
 import { getSupabase } from "./client";
+import { getActiveClub } from "@/lib/activeClub";
 import { fetchAllRows } from "./paginate";
 import { getGames, updateGame } from "./games";
 import { getPlayers, updatePlayer } from "./players";
@@ -13,8 +14,15 @@ import type { TrackedOpponentRow } from "./types";
 export async function getTrackedOpponents(): Promise<TrackedOpponentRow[]> {
   const supabase = await getSupabase();
   if (!supabase) return [];
+  const club = await getActiveClub();
   const data = await fetchAllRows<{ id: string; name: string }>(
-    () => supabase.from("tracked_opponents").select("id, name").order("created_at", { ascending: false }).order("id"),
+    () =>
+      supabase
+        .from("tracked_opponents")
+        .select("id, name")
+        .eq("club", club)
+        .order("created_at", { ascending: false })
+        .order("id"),
     { label: "getTrackedOpponents" }
   );
   return data
@@ -37,7 +45,7 @@ export async function insertTrackedOpponent(name: string): Promise<{ ok: boolean
   if (!supabase) return { ok: false, error: "Database not connected." };
   const trimmed = name.trim().replace(/\s+/g, " ");
   if (!trimmed) return { ok: false, error: "Enter a team name." };
-  const { error } = await supabase.from("tracked_opponents").insert({ name: trimmed });
+  const { error } = await supabase.from("tracked_opponents").insert({ name: trimmed, club: await getActiveClub() });
   if (error) {
     if (error.code === "23505") return { ok: false, error: "That opponent is already saved." };
     return { ok: false, error: error.message };

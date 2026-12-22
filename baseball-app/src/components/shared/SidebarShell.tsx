@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { useIsClient } from "@/hooks/useIsClient";
 import { useLocalStorageItem, writeLocalStorageItem } from "@/hooks/useLocalStorageItem";
 import { PHONE_MEDIA_QUERY, TABLET_MEDIA_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { clubById, type ClubId } from "@/lib/clubs";
+import { ClubSwitcher } from "./ClubSwitcher";
 
 export type SidebarLinkContext = {
   /** Icon-only rail (desktop/tablet preference). Never true on phones. */
@@ -17,7 +19,7 @@ export type SidebarLinkContext = {
 /**
  * Portal sidebar. Tablet and desktop: a sidebar that collapses to an icon rail (stored per
  * portal; portrait tablets start collapsed). Phones: a top bar with a menu button that opens
- * the sidebar as a drawer.
+ * the sidebar as a drawer. With `club`, a Mets | Leones switch sits under the title.
  */
 export function SidebarShell({
   title,
@@ -26,6 +28,7 @@ export function SidebarShell({
   navId,
   ariaLabel,
   footer,
+  club,
   children,
 }: {
   title: string;
@@ -34,6 +37,8 @@ export function SidebarShell({
   navId: string;
   ariaLabel: string;
   footer?: ReactNode;
+  /** Club picked for this session; omit to hide the club switch (e.g. demo, admin). */
+  club?: ClubId;
   children: (ctx: SidebarLinkContext) => ReactNode;
 }) {
   const pathname = usePathname();
@@ -98,6 +103,11 @@ export function SidebarShell({
         <Link href={homeHref} className="font-orbitron truncate text-sm font-semibold tracking-tight">
           {title}
         </Link>
+        {club ? (
+          <span className="ml-auto shrink-0 rounded-md border border-[var(--accent)]/50 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-[var(--accent)]">
+            {clubById(club).shortName}
+          </span>
+        ) : null}
       </div>
 
       {showDrawer ? <div className="sidebar-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden /> : null}
@@ -146,6 +156,7 @@ export function SidebarShell({
             <span className="sidebar-label truncate">{title}</span>
           </Link>
         </div>
+        {club ? <ClubSwitcher club={club} collapsed={collapsed} /> : null}
         <nav id={navId} className="flex min-h-0 flex-col gap-0.5 overflow-y-auto py-3">
           {children({ collapsed, onLinkClick })}
           {footer}

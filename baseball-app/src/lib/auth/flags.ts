@@ -1,8 +1,9 @@
 /**
- * Temporary: skip sign-in and hide /login.
- * Set to false when you want AUTH_REQUIRED to take effect again.
+ * Emergency switch: true skips sign-in and hides /login.
+ * Keep false whenever the role-based RLS migration is applied: the database then only
+ * serves signed-in staff, so with sign-in skipped every read and write is refused.
  */
-export const LOGIN_TEMPORARILY_DISABLED = true;
+export const LOGIN_TEMPORARILY_DISABLED = false;
 
 /** When false, anyone can use the app without signing in. */
 export function isAuthEnforced(): boolean {

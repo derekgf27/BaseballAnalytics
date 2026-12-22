@@ -53,6 +53,7 @@ import { PitchesByInningModal } from "@/components/analyst/PitchesByInningModal"
 import { pitchTypeGameDetailFromPas } from "@/lib/compute/pitchTypeGameDetail";
 import { PitchTypeStatsModal } from "@/components/coach/PitchTypeStatsModal";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import type { ClubId } from "@/lib/clubs";
 import type {
   Bats,
   Game,
@@ -200,6 +201,8 @@ type Props = {
   pitcherId: string | null;
   /** Mound pitcher from Record — opponent when we hit (`pitch_tracker_mound_pitcher_id`). */
   moundPitcherId?: string | null;
+  /** Club picked in the sidebar: the game picker lists only its games. */
+  club: ClubId;
 };
 
 type TrackerSession = {
@@ -2205,6 +2208,7 @@ export default function CoachPitchTrackerClient({
   groupId: groupIdProp,
   batterId: batterIdProp,
   pitcherId: pitcherIdProp,
+  club,
 }: Props) {
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
@@ -2227,6 +2231,7 @@ export default function CoachPitchTrackerClient({
     void supabase
       .from("games")
       .select("*")
+      .eq("club", club)
       .order("date", { ascending: false })
       .limit(50)
       .then(({ data, error }) => {
@@ -2243,7 +2248,7 @@ export default function CoachPitchTrackerClient({
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [supabase, club]);
 
   useEffect(() => {
     if (!supabase) return;
