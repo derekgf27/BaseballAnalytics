@@ -11,7 +11,6 @@ import { SidebarAuthSession } from "@/components/auth/SidebarAuthSession";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { BaseballMark } from "@/components/shared/BaseballMark";
 import { APP_NAME, APP_TAGLINE } from "@/lib/appBrand";
-import { DemoTourPanel } from "@/components/demo/DemoTourPanel";
 
 type Portal = {
   key: "analyst" | "coach" | "admin";
@@ -79,8 +78,6 @@ export default async function Home() {
         </h1>
         <p className="mt-2 text-sm text-[var(--text-muted)] sm:text-base">{APP_TAGLINE}</p>
       </header>
-
-      <DemoTourPanel />
 
       <nav
         aria-label="Choose a portal"
