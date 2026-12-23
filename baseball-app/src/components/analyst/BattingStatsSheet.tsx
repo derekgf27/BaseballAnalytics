@@ -1,5 +1,8 @@
 "use client";
 
+import { applyLeague } from "@/lib/compute/applyLeague";
+import { useLeagueConstants } from "@/components/shared/LeagueConstantsProvider";
+
 import { useState, useMemo, useEffect, Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { analystPlayerProfileHref } from "@/lib/analystRoutes";
@@ -352,6 +355,7 @@ export function BattingStatsSheet({
   startedGameIdsByPlayer = {},
   games,
 }: BattingStatsSheetProps) {
+  const league = useLeagueConstants();
   const [searchInternal, setSearchInternal] = useState("");
   const searchControlled = onSearchQueryChange != null;
   const search = searchControlled ? (searchQueryProp ?? "") : searchInternal;
@@ -521,7 +525,7 @@ export function BattingStatsSheet({
       if (effectiveFinalCountBucket != null) {
         if (needsLiveFilter) {
           const started = new Set(startedGameIdsByPlayer[p.id] ?? []);
-          s = battingStatsForSheetLiveFilters(
+          s = applyLeague(battingStatsForSheetLiveFilters(
             p.id,
             pas,
             effectiveSplitView,
@@ -531,7 +535,7 @@ export function BattingStatsSheet({
             started,
             pitchEvents,
             gameOurSideById.size ? gameOurSideById : undefined
-          );
+          ), league);
         } else if (countStateMode) {
           const started = new Set(startedGameIdsByPlayer[p.id] ?? []);
           s = battingStatsForCountStateReached(
@@ -561,7 +565,7 @@ export function BattingStatsSheet({
         }
       } else if (needsLiveFilter) {
         const started = new Set(startedGameIdsByPlayer[p.id] ?? []);
-        s = battingStatsForSheetLiveFilters(
+        s = applyLeague(battingStatsForSheetLiveFilters(
           p.id,
           pas!,
           effectiveSplitView,
@@ -571,7 +575,7 @@ export function BattingStatsSheet({
           started,
           pitchEvents,
           gameOurSideById.size ? gameOurSideById : undefined
-        );
+        ), league);
       } else {
         s = getBattingLineForSheet(
           battingStatsWithSplits,
@@ -584,7 +588,7 @@ export function BattingStatsSheet({
       if (s) out[p.id] = s;
     }
     return out;
-  }, [players, battingStatsWithSplits, effectiveSplitView, effectiveVenueFilter, effectiveFinalCountBucket, effectiveRunnersFilter, pitchCountStateContactByPlayer, pas, pitchEvents, startedGameIdsByPlayer, usesVenueFilter, gameOurSideById, countStateMode]);
+  }, [league, players, battingStatsWithSplits, effectiveSplitView, effectiveVenueFilter, effectiveFinalCountBucket, effectiveRunnersFilter, pitchCountStateContactByPlayer, pas, pitchEvents, startedGameIdsByPlayer, usesVenueFilter, gameOurSideById, countStateMode]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -662,13 +666,13 @@ export function BattingStatsSheet({
 
   const battingTeamLine = useMemo(
     () =>
-      aggregateBattingTeamLine(
+      applyLeague(aggregateBattingTeamLine(
         filtered,
         initialBattingStats,
         battingStatsWithSplits,
         sampleUsesFilteredLine
-      ),
-    [filtered, initialBattingStats, battingStatsWithSplits, sampleUsesFilteredLine]
+      ), league),
+    [league, filtered, initialBattingStats, battingStatsWithSplits, sampleUsesFilteredLine]
   );
 
   const handleSort = (key: SortKey) => {
@@ -1323,8 +1327,23 @@ export function BattingStatsSheet({
                     </LeaderStat>
                   </td>
                   <td className={`${SCROLL_CELL_Z} px-3 py-2 text-right tabular-nums text-[var(--text)]`}>
+                    <LeaderStat show={isL("wrcPlus")}>
+                      {s ? formatBattingSheetNumber(s.wrcPlus, "int") : "—"}
+                    </LeaderStat>
+                  </td>
+                  <td className={`${SCROLL_CELL_Z} px-3 py-2 text-right tabular-nums text-[var(--text)]`}>
                     <LeaderStat show={isL("woba")}>
                       {s ? formatBattingSheetNumber(s.woba, "avg") : "—"}
+                    </LeaderStat>
+                  </td>
+                  <td className={`${SCROLL_CELL_Z} px-3 py-2 text-right tabular-nums text-[var(--text)]`}>
+                    <LeaderStat show={isL("iso")}>
+                      {s ? formatBattingSheetNumber(s.iso, "avg") : "—"}
+                    </LeaderStat>
+                  </td>
+                  <td className={`${SCROLL_CELL_Z} px-3 py-2 text-right tabular-nums text-[var(--text)]`}>
+                    <LeaderStat show={isL("babip")}>
+                      {s ? formatBattingSheetNumber(s.babip, "avg") : "—"}
                     </LeaderStat>
                   </td>
                   {/* Baserunning */}

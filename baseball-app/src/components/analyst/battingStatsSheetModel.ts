@@ -36,6 +36,11 @@ export type BattingSheetSortKey =
   | "ops"
   | "opsPlus"
   | "woba"
+  | "wrcPlus"
+  | "iso"
+  | "babip"
+  | "pullPct"
+  | "oppoPct"
   | "pPa"
   | "swingPct"
   | "whiffPct"
@@ -84,7 +89,10 @@ export const BATTING_SHEET_COLUMNS: BattingSheetColumnDef[] = [
   { key: "slg", label: "SLG", align: "right", format: "avg", tooltip: BATTING_STAT_HEADER_TOOLTIPS.slg },
   { key: "ops", label: "OPS", align: "right", format: "avg", tooltip: BATTING_STAT_HEADER_TOOLTIPS.ops },
   { key: "opsPlus", label: "OPS+", align: "right", format: "int", tooltip: BATTING_STAT_HEADER_TOOLTIPS.opsPlus },
+  { key: "wrcPlus", label: "wRC+", align: "right", format: "int", tooltip: BATTING_STAT_HEADER_TOOLTIPS.wrcPlus },
   { key: "woba", label: "wOBA", align: "right", format: "avg", tooltip: BATTING_STAT_HEADER_TOOLTIPS.woba },
+  { key: "iso", label: "ISO", align: "right", format: "avg", tooltip: BATTING_STAT_HEADER_TOOLTIPS.iso },
+  { key: "babip", label: "BABIP", align: "right", format: "avg", tooltip: BATTING_STAT_HEADER_TOOLTIPS.babip },
   { key: "sb", label: "SB", align: "right", format: "int", tooltip: BATTING_STAT_HEADER_TOOLTIPS.sb },
   { key: "cs", label: "CS", align: "right", format: "int", tooltip: BATTING_STAT_HEADER_TOOLTIPS.cs },
   { key: "sbPct", label: "SB%", align: "right", format: "pct", tooltip: BATTING_STAT_HEADER_TOOLTIPS.sbPct },
@@ -126,6 +134,7 @@ export const BATTING_SHEET_FINAL_COUNT_EXCLUDED_KEYS = new Set<BattingSheetSortK
   "sbPct",
   "e",
   "opsPlus",
+  "wrcPlus",
   "gidp",
   "fieldersChoice",
 ]);
@@ -186,6 +195,20 @@ export const BATTING_SHEET_CONTACT_COLUMNS: BattingSheetColumnDef[] = [
     format: "pct",
     tooltip: BATTING_STAT_HEADER_TOOLTIPS.iffPct,
   },
+  {
+    key: "pullPct",
+    label: "Pull%",
+    align: "right",
+    format: "pct",
+    tooltip: BATTING_STAT_HEADER_TOOLTIPS.pullPct,
+  },
+  {
+    key: "oppoPct",
+    label: "Oppo%",
+    align: "right",
+    format: "pct",
+    tooltip: BATTING_STAT_HEADER_TOOLTIPS.oppoPct,
+  },
 ];
 
 /** Season discipline table — PA + plate-discipline / BIP rates only. */
@@ -200,6 +223,8 @@ export const BATTING_SHEET_DISCIPLINE_COLUMNS: BattingSheetColumnDef[] = [
   BATTING_SHEET_CONTACT_COLUMNS.find((c) => c.key === "ldPct")!,
   BATTING_SHEET_CONTACT_COLUMNS.find((c) => c.key === "fbPct")!,
   BATTING_SHEET_CONTACT_COLUMNS.find((c) => c.key === "iffPct")!,
+  BATTING_SHEET_CONTACT_COLUMNS.find((c) => c.key === "pullPct")!,
+  BATTING_SHEET_CONTACT_COLUMNS.find((c) => c.key === "oppoPct")!,
 ];
 
 export function battingSheetColumnsForMode(mode: BattingSheetColumnMode): BattingSheetColumnDef[] {

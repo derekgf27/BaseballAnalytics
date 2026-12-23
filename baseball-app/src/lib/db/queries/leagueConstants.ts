@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getActiveClub } from "@/lib/activeClub";
 import {
   DEFAULT_LEAGUE_CONSTANTS,
@@ -14,7 +15,7 @@ const LEAGUE_CONSTANTS_COLUMNS =
  * League numbers for the club picked in the sidebar: the given season, or its latest stored
  * season. No stored row (or the table not there yet) → the app's default numbers.
  */
-export async function getActiveLeagueConstants(season?: number): Promise<LeagueConstants> {
+export const getActiveLeagueConstants = cache(async (season?: number): Promise<LeagueConstants> => {
   const supabase = await getSupabase();
   if (!supabase) return DEFAULT_LEAGUE_CONSTANTS;
   const club = await getActiveClub();
@@ -23,4 +24,4 @@ export async function getActiveLeagueConstants(season?: number): Promise<LeagueC
   const { data, error } = await q.order("season", { ascending: false }).limit(1);
   if (error || !data?.length) return DEFAULT_LEAGUE_CONSTANTS;
   return leagueConstantsFromRow(data[0] as LeagueConstantsRow);
-}
+});

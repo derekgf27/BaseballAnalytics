@@ -6,10 +6,12 @@ import {
   getPlayersToWatchInput,
   getTeamBattingStats,
   getTeamPitchingStats,
+  getActiveLeagueConstants,
 } from "@/lib/db/queries";
 import { selectPlayersToWatch } from "@/lib/playersToWatch";
 import { fmtDecimalNoLeadingZero, fmtPitchDecimal } from "@/lib/format";
 import { fetchInsightsDashboard } from "@/lib/insights";
+import { applyLeague } from "@/lib/compute/applyLeague";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import { teamTodayIsoDate } from "@/lib/teamDate";
 import { analystLineupHref, analystRecordHref } from "@/lib/analystRoutes";
@@ -28,7 +30,9 @@ import {
 } from "./DashboardSections";
 
 /** One insights fetch per request, shared by the summary at the top and the details at the bottom. */
-const getInsights = cache(fetchInsightsDashboard);
+const getInsights = cache(async () =>
+  applyLeague(await fetchInsightsDashboard(), await getActiveLeagueConstants())
+);
 
 async function DashboardInsightsSummary() {
   return <InsightsSummary dashboard={await getInsights()} />;

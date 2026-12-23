@@ -35,6 +35,8 @@ const CONTACT_RATE_KEYS: (keyof BattingStats)[] = [
   "ldPct",
   "fbPct",
   "iffPct",
+  "pullPct",
+  "oppoPct",
 ];
 
 /**
@@ -65,8 +67,14 @@ export function aggregateBattingTeamLine(
   const sbPct = sbTotal + csTotal > 0 ? sbTotal / (sbTotal + csTotal) : undefined;
 
   const pitchSum = lines.reduce((s, b) => s + (b.pitchesSeenTotal ?? 0), 0);
-  const pPa =
-    pa > 0 && pitchSum > 0 ? pitchSum / pa : agg.pPa;
+  // Only PAs with a pitch count (imported games have none until their pitches are logged).
+  const pPa = agg.pPa;
+  const ab = sumField(lines, "ab");
+  const h = sumField(lines, "h");
+  const hr = sumField(lines, "hr");
+  const so = sumField(lines, "so");
+  const sf = sumField(lines, "sf");
+  const babipDen = ab - so - hr + sf;
 
   const team: BattingStats = {
     ...agg,
@@ -95,6 +103,8 @@ export function aggregateBattingTeamLine(
     e: sumField(lines, "e"),
     pitchesSeenTotal: pitchSum > 0 ? pitchSum : undefined,
     kPct: agg.kPct,
+    iso: agg.slg - agg.avg,
+    ...(babipDen > 0 ? { babip: (h - hr) / babipDen } : {}),
   };
 
   for (const k of CONTACT_RATE_KEYS) {

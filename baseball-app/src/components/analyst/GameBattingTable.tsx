@@ -1,5 +1,9 @@
 "use client";
 
+import { applyLeague } from "@/lib/compute/applyLeague";
+import { DEFAULT_LEAGUE_CONSTANTS, type LeagueConstants } from "@/lib/compute/leagueConstants";
+import { useLeagueConstants } from "@/components/shared/LeagueConstantsProvider";
+
 import Link from "next/link";
 import { Fragment, memo, useMemo, useState } from "react";
 import { LazyInView } from "@/components/shared/LazyInView";
@@ -254,7 +258,8 @@ export function computeGameBatting(
   players: Player[],
   lineupOrder?: string[] | null,
   lineupPositionByPlayerId?: Record<string, string | null>,
-  baserunningByPlayerId?: Record<string, { sb: number; cs: number }>
+  baserunningByPlayerId?: Record<string, { sb: number; cs: number }>,
+  league: LeagueConstants = DEFAULT_LEAGUE_CONSTANTS
 ): GameBattingRow[] {
   const list = players ?? [];
   const playerMap = new Map(list.map((p) => [p.id, p]));
@@ -320,7 +325,7 @@ export function computeGameBatting(
     const player = playerMap.get(batterId);
     if (player && isPitcherPlayer(player)) continue;
     const playerPAs = pas.filter((p) => p.batter_id === batterId);
-    const stats = battingStatsFromPAs(playerPAs);
+    const stats = applyLeague(battingStatsFromPAs(playerPAs), league);
 
     // Runs scored are credited on any teammate's PA, not only this batter's own PAs.
     const r = pas.reduce(
@@ -490,6 +495,7 @@ export const GameBattingTable = memo(function GameBattingTable({
   showPitchData = true,
   linkPlayersToProfile = true,
 }: GameBattingTableProps) {
+  const league = useLeagueConstants();
   /** Expanded by default in compact contexts (e.g. PDF) so highlight lines print without a click. */
   const [battingNotesOpen, setBattingNotesOpen] = useState(() => compact);
   const rows = battingRowsProp ?? computeGameBatting(
@@ -545,13 +551,13 @@ export const GameBattingTable = memo(function GameBattingTable({
   const teamRisp = useMemo(() => {
     const rispPas = pas.filter((pa) => isRisp(pa.base_state));
     if (rispPas.length === 0) return null;
-    return battingStatsFromPAs(rispPas);
-  }, [pas]);
+    return applyLeague(battingStatsFromPAs(rispPas), league);
+  }, [league, pas]);
   const teamSlashFormatted = useMemo(() => {
-    const s = battingStatsFromPAs(pas);
+    const s = applyLeague(battingStatsFromPAs(pas), league);
     if (!s || ((s.pa ?? 0) < 1 && (s.ab ?? 0) < 1)) return "—";
     return formatBattingTripleSlash(s.avg, s.obp, s.slg);
-  }, [pas]);
+  }, [league, pas]);
   const showBattingNotesCard = battingNotes.length > 0 || pas.length > 0;
   const pitchMix = useMemo(() => {
     if (!showPitchData) return null;

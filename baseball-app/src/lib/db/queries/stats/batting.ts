@@ -1,3 +1,5 @@
+import { applyLeague } from "@/lib/compute/applyLeague";
+import { getActiveLeagueConstants } from "../leagueConstants";
 import {
 
   battingStatsFromPAs,
@@ -127,7 +129,7 @@ export async function getBattingStatsForPlayers(
       result[playerId] = stats;
     }
   }
-  return result;
+  return applyLeague(result, await getActiveLeagueConstants());
 }
 
 export async function getTeamBattingStats(
@@ -166,7 +168,7 @@ export async function getTeamBattingStats(
       e: teamFieldingE,
     };
     mergeBaserunningIntoBattingStats(shell, { sb: teamSb, cs: teamCs });
-    return shell;
+    return applyLeague(shell, await getActiveLeagueConstants());
   }
 
   const teamRuns = allPAs.reduce(
@@ -178,7 +180,7 @@ export async function getTeamBattingStats(
   stats.r = teamRuns;
   stats.e = teamFieldingE;
   if (teamSb > 0 || teamCs > 0) mergeBaserunningIntoBattingStats(stats, { sb: teamSb, cs: teamCs });
-  return stats;
+  return applyLeague(stats, await getActiveLeagueConstants());
 }
 
 /** Team batting in RISP situations only (runners on 2nd and/or 3rd). P/PA uses pitch counts on those PAs. */
@@ -200,7 +202,7 @@ export async function getTeamBattingStatsRisp(
   const stats = battingStatsFromPAs(rispPAs);
   if (!stats) return null;
   stats.r = teamRuns;
-  return stats;
+  return applyLeague(stats, await getActiveLeagueConstants());
 }
 
 /** Team-level pitching: all PAs where `pitcher_id` is on the roster; one aggregate line + total pitch count. */
@@ -385,6 +387,6 @@ export async function getBattingStatsWithSplitsForPlayers(
       ),
     };
   }
-  return result;
+  return applyLeague(result, await getActiveLeagueConstants());
 }
 

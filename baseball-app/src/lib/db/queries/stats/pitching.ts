@@ -1,3 +1,5 @@
+import { applyLeague } from "@/lib/compute/applyLeague";
+import { getActiveLeagueConstants } from "../leagueConstants";
 import { groupPitchEventsByPaId } from "@/lib/compute/contactProfileFromPas";
 import {
 
@@ -268,7 +270,7 @@ export async function getPitchingStatsForPlayers(
       ),
     };
   }
-  return result;
+  return applyLeague(result, await getActiveLeagueConstants());
 }
 
 /**
@@ -375,7 +377,7 @@ export async function getPitchingStatsForPitcherVsOurClub(
   if (!withSplits) return null;
   const eN = eCountsPitch[pitcherId] ?? 0;
   withSplits.overall.e = eN;
-  return withSplits.overall;
+  return applyLeague(withSplits.overall, await getActiveLeagueConstants());
 }
 
 /**
@@ -443,7 +445,7 @@ export async function getPitcherLastOutingBefore(
     officialLosses: fin && g.losing_pitcher_id === pitcherId ? 1 : 0,
   });
   if (!merged?.overall) return null;
-  return { game: g, overall: merged.overall };
+  return applyLeague({ game: g, overall: merged.overall }, await getActiveLeagueConstants());
 }
 
 /** Team-level batting stats: all PAs for the given roster, single aggregate (AVG, OBP, SLG, OPS, HR, RBI, R, etc.). */
@@ -498,7 +500,7 @@ export async function getTeamPitchingStats(
     e: teamE,
   };
 
-  return { ...overall, pitchesTotal };
+  return applyLeague({ ...overall, pitchesTotal }, await getActiveLeagueConstants());
 }
 
 /** Same as getBattingStatsForPlayers but also returns vs LHP / vs RHP splits (by pitcher_hand on PAs). */
