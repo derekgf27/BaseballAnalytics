@@ -453,7 +453,7 @@ export function GameLogPageClient({
                             )}
                           </td>
                           <td className="whitespace-nowrap px-2 py-2 tabular-nums text-[var(--text)]">
-                            {pa.count_balls}-{pa.count_strikes}
+                            {pa.count_balls == null || pa.count_strikes == null ? "—" : `${pa.count_balls}-${pa.count_strikes}`}
                           </td>
                           <td className="px-2 py-2 tabular-nums text-[var(--text)]">{pitchesSeen}</td>
                           <td className="px-2 py-2 tabular-nums text-[var(--text)]">{pa.outs}</td>
