@@ -1,3 +1,4 @@
+import { DEFAULT_LEAGUE_CONSTANTS } from "./leagueConstants";
 import { describe, expect, it } from "vitest";
 import {
   battingStatsFromPAs,
@@ -91,7 +92,7 @@ describe("battingStatsFromPAs", () => {
   });
 
   it("scales OPS+ against the league OPS", () => {
-    const s = battingStatsFromPAs([pa("single"), pa("out")], 0.5)!;
+    const s = battingStatsFromPAs([pa("single"), pa("out")], { ...DEFAULT_LEAGUE_CONSTANTS, leagueOps: 0.5 })!;
     // OBP .5 + SLG .5 = 1.0 → 200
     expect(s.opsPlus).toBe(200);
   });

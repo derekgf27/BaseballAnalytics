@@ -262,6 +262,14 @@ export function GamesPageClient({
                     ({g.final_score_away}-{g.final_score_home})
                   </span>
                 )}
+                {g.data_source === "imported" && (
+                  <span
+                    className="rounded border border-[var(--border)] px-1.5 py-0.5 text-xs font-medium text-[var(--text-muted)]"
+                    title="Imported from the league's public play-by-play, not recorded live in the app"
+                  >
+                    Imported
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {/* One main action: Record while the game is open, Review once it is final. Edit PAs / box score are linked from both. */}

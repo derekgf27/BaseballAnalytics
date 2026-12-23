@@ -29,6 +29,7 @@ create table if not exists public.players (
   staff_notes text,
   is_active boolean default true,
   club text not null default 'mets' check (club in ('mets', 'leones')),
+  mlb_person_id bigint,
   created_at timestamptz default now()
 );
 
@@ -57,6 +58,8 @@ create table if not exists public.games (
   pitch_tracker_balls smallint not null default 0,
   pitch_tracker_strikes smallint not null default 0,
   club text not null default 'mets' check (club in ('mets', 'leones')),
+  mlb_game_pk bigint,
+  data_source text not null default 'live' check (data_source in ('live', 'imported')),
   created_at timestamptz default now()
 );
 
@@ -94,6 +97,8 @@ create table if not exists public.plate_appearances (
   error_fielder_id uuid references public.players(id) on delete set null,
   error_fielder_ids uuid[] default '{}',
   inning_half text check (inning_half is null or inning_half in ('top', 'bottom')),
+  hit_coord_x numeric(6, 2),
+  hit_coord_y numeric(6, 2),
   notes text,
   created_at timestamptz default now()
 );
@@ -245,6 +250,31 @@ create unique index if not exists tracked_opponents_club_name_normalized_idx
 
 create index if not exists players_club_idx on public.players (club);
 create index if not exists games_club_date_idx on public.games (club, date desc);
+create unique index if not exists games_club_mlb_game_pk_idx
+  on public.games (club, mlb_game_pk) where mlb_game_pk is not null;
+create unique index if not exists players_club_mlb_person_id_idx
+  on public.players (club, mlb_person_id) where mlb_person_id is not null;
+
+-- League run environment per club and season (no row = app defaults)
+create table if not exists public.league_constants (
+  club text not null check (club in ('mets', 'leones')),
+  season int not null check (season between 1900 and 2100),
+  league_ops numeric(5, 3) not null,
+  league_woba numeric(5, 3),
+  woba_scale numeric(5, 3),
+  w_bb numeric(4, 3) not null,
+  w_hbp numeric(4, 3) not null,
+  w_1b numeric(4, 3) not null,
+  w_2b numeric(4, 3) not null,
+  w_3b numeric(4, 3) not null,
+  w_hr numeric(4, 3) not null,
+  fip_constant numeric(4, 2) not null,
+  league_era numeric(5, 2),
+  runs_per_pa numeric(5, 4),
+  source text,
+  updated_at timestamptz not null default now(),
+  primary key (club, season)
+);
 
 alter table public.tracked_opponents enable row level security;
 
@@ -260,6 +290,7 @@ alter table public.saved_lineups enable row level security;
 alter table public.saved_lineup_slots enable row level security;
 alter table public.baserunning_events enable row level security;
 alter table public.pitches enable row level security;
+alter table public.league_constants enable row level security;
 
 -- Policy: allow all for MVP (internal tool). Tighten later with roles.
 create policy "Allow all for internal tool" on public.games for all using (true) with check (true);
@@ -274,6 +305,7 @@ create policy "Allow all for internal tool" on public.saved_lineup_slots for all
 create policy "Allow all for internal tool" on public.baserunning_events for all using (true) with check (true);
 create policy "Allow all for internal tool" on public.pitches for all using (true) with check (true);
 create policy "Allow all for internal tool" on public.tracked_opponents for all using (true) with check (true);
+create policy "Allow all for internal tool" on public.league_constants for all using (true) with check (true);
 
 -- Atomic plate appearance + pitch log save (same as migrations/20261205_save_plate_appearance_rpc.sql)
 -- Atomic plate appearance save: the PA row and its pitch log are inserted in one

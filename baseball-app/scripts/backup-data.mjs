@@ -13,7 +13,10 @@ import { fileURLToPath } from "node:url";
 import { TABLES, fetchTable, readEnv } from "./export-demo-data.mjs";
 
 /** The demo export leaves out user accounts; a backup keeps their roles too. */
-const BACKUP_TABLES = [...TABLES.map((t) => ({ name: t.name, orderBy: t.orderBy })), { name: "profiles" }];
+const BACKUP_TABLES = [...TABLES.map((t) => ({ name: t.name, orderBy: t.orderBy })), { name: "profiles" },
+  // Created by a later migration: skipped when the database does not have it yet.
+  { name: "league_constants", orderBy: "club", optional: true },
+];
 
 async function main() {
   const appDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,7 +33,14 @@ async function main() {
 
   const counts = {};
   for (const table of BACKUP_TABLES) {
-    const rows = await fetchTable(url, key, table);
+    let rows;
+    try {
+      rows = await fetchTable(url, key, table);
+    } catch (err) {
+      if (!table.optional) throw err;
+      console.log(`  ${table.name.padEnd(20)} not in this database yet, skipped`);
+      continue;
+    }
     writeFileSync(join(outDir, `${table.name}.json`), JSON.stringify(rows, null, 1));
     counts[table.name] = rows.length;
     console.log(`  ${table.name.padEnd(20)} ${rows.length}`);

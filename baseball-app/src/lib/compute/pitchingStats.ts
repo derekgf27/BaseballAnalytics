@@ -3,6 +3,7 @@
  * R/ER can credit a different pitcher per scorer via `runs_scored_charged_pitcher_by_scorer`.
  */
 
+import { DEFAULT_LEAGUE_CONSTANTS, type LeagueConstants } from "./leagueConstants";
 import {
   fieldingErrorsByPlayerFromPas,
   isBasesEmpty,
@@ -39,8 +40,6 @@ import type {
 /** Scale for ERA-style stats (FIP constant is calibrated vs MLB 9-inning ERA). */
 const MLB_ERA_SCALE_INNINGS = 9;
 
-/** Typical FIP constant to scale to ERA-like numbers (replace with league-specific if needed). */
-const FIP_CONSTANT = 3.1;
 
 const HIT_RESULTS = new Set<PAResult>(["single", "double", "triple", "hr"]);
 
@@ -409,7 +408,8 @@ export function buildPitchingStatsLine(
   pas: PlateAppearance[],
   starterGameIds: Set<string>,
   eventsByPaId: Map<string, PitchEvent[]>,
-  runCharge?: RunChargeSlice | null
+  runCharge?: RunChargeSlice | null,
+  league: LeagueConstants = DEFAULT_LEAGUE_CONSTANTS
 ): PitchingStats | null {
   if (pas.length === 0 && starterGameIds.size === 0) return null;
 
@@ -468,7 +468,7 @@ export function buildPitchingStatsLine(
   const era = ip > 0 ? (REGULATION_INNINGS * er) / ip : 0;
   const whip = ip > 0 ? (h + bb) / ip : 0;
   const fipRaw =
-    ip > 0 ? (13 * hr + 3 * (bb + hbp) - 2 * so) / ip + FIP_CONSTANT : 0;
+    ip > 0 ? (13 * hr + 3 * (bb + hbp) - 2 * so) / ip + league.fipConstant : 0;
   const fip =
     ip > 0 ? fipRaw * (REGULATION_INNINGS / MLB_ERA_SCALE_INNINGS) : 0;
 
@@ -924,7 +924,10 @@ function weightedRateByPa(
 }
 
 /** One roster row: sum counting stats and recompute ERA / WHIP / FIP / rates like a single staff line. */
-export function aggregatePitchingTeamLine(lines: PitchingStats[]): PitchingStats | null {
+export function aggregatePitchingTeamLine(
+  lines: PitchingStats[],
+  league: LeagueConstants = DEFAULT_LEAGUE_CONSTANTS
+): PitchingStats | null {
   const L = lines.filter((l) => l != null);
   if (L.length === 0) return null;
 
@@ -952,7 +955,7 @@ export function aggregatePitchingTeamLine(lines: PitchingStats[]): PitchingStats
   const era = ip > 0 ? (REGULATION_INNINGS * er) / ip : 0;
   const whip = ip > 0 ? (h + bb) / ip : 0;
   const fipRaw =
-    ip > 0 ? (13 * hr + 3 * (bb + hbp) - 2 * so) / ip + FIP_CONSTANT : 0;
+    ip > 0 ? (13 * hr + 3 * (bb + hbp) - 2 * so) / ip + league.fipConstant : 0;
   const fip =
     ip > 0 ? fipRaw * (REGULATION_INNINGS / MLB_ERA_SCALE_INNINGS) : 0;
 

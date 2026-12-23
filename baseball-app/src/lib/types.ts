@@ -35,6 +35,9 @@ export type HitDirection = "pulled" | "up_the_middle" | "opposite_field";
 /** Trajectory / type for balls in play (GB / LD / FB / IFF). */
 export type BattedBallType = "ground_ball" | "line_drive" | "fly_ball" | "infield_fly";
 
+/** Where a game's data came from. */
+export type GameDataSource = "live" | "imported";
+
 export interface Game {
   id: string;
   date: string;
@@ -75,6 +78,10 @@ export interface Game {
   pitch_tracker_strikes?: number | null;
   /** Club whose season this game belongs to; set on insert from the sidebar pick. */
   club?: ClubId;
+  /** `live` = recorded in the app; `imported` = from the league's public play-by-play. */
+  data_source?: GameDataSource;
+  /** MLB Stats API gamePk, for imported games. */
+  mlb_game_pk?: number | null;
   created_at?: string;
 }
 
@@ -104,6 +111,8 @@ export interface Player {
   is_active?: boolean;
   /** Club whose data this player belongs to (opponents carry the club that tracks them). */
   club?: ClubId;
+  /** MLB Stats API person id, when known (set by the importer). */
+  mlb_person_id?: number | null;
   created_at?: string;
 }
 
@@ -129,6 +138,9 @@ export interface PlateAppearance {
   hit_direction: HitDirection | null;
   /** Ground ball, line drive, fly ball, or infield fly (balls in play). */
   batted_ball_type?: BattedBallType | null;
+  /** Exact spot of the batted ball, MLB chart coordinates (0–250; home plate near 125, 200). */
+  hit_coord_x?: number | null;
+  hit_coord_y?: number | null;
   pitches_seen: number | null;
   /** Pitches that count as strikes (incl. fouls); paired with `pitches_seen` for strike%. */
   strikes_thrown: number | null;
