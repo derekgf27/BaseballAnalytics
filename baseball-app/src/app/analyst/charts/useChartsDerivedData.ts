@@ -10,9 +10,10 @@ import {
   SPRAY_CHART_HIT_RESULTS,
   SPRAY_CHART_OUT_RESULTS,
 } from "@/lib/sprayChartFilters";
-import type { HitDirection, PlateAppearance, Player } from "@/lib/types";
+import type { PlateAppearance, Player } from "@/lib/types";
 import type { Game } from "@/lib/types";
 import type { ChartPaRow, ChartUrlFilters, LeaderSortKey, SprayChartRow } from "./chartTypes";
+import type { SprayPoint } from "@/lib/sprayChartFilters";
 import {
   bbPerKRatio,
   effectiveBatterHand,
@@ -57,10 +58,10 @@ export type ChartsDerivedData = {
   filteredChartPas: ChartPaRow[];
   chartsEmpty: boolean;
   snapshotSmallSample: boolean;
-  rhb: { pas: ReturnType<typeof filterSprayValidated>; data: { hit_direction: HitDirection }[]; hits: number; outs: number };
-  lhb: { pas: ReturnType<typeof filterSprayValidated>; data: { hit_direction: HitDirection }[]; hits: number; outs: number };
-  pitchingLhb: { pas: ReturnType<typeof filterSprayValidated>; data: { hit_direction: HitDirection }[]; hits: number; outs: number };
-  pitchingRhb: { pas: ReturnType<typeof filterSprayValidated>; data: { hit_direction: HitDirection }[]; hits: number; outs: number };
+  rhb: { pas: ReturnType<typeof filterSprayValidated>; data: SprayPoint[]; hits: number; outs: number };
+  lhb: { pas: ReturnType<typeof filterSprayValidated>; data: SprayPoint[]; hits: number; outs: number };
+  pitchingLhb: { pas: ReturnType<typeof filterSprayValidated>; data: SprayPoint[]; hits: number; outs: number };
+  pitchingRhb: { pas: ReturnType<typeof filterSprayValidated>; data: SprayPoint[]; hits: number; outs: number };
   totalBatterBip: number;
   totalPitchingBip: number;
   totalBatterHitsOnBip: number;
@@ -140,7 +141,7 @@ function splitSprayByHand(
   const filtered = pas.filter((pa) => effectiveBatterHand(batsByPlayerId.get(pa.batter_id), pa.pitcher_hand) === hand);
   return {
     pas: filtered,
-    data: filtered.map(({ hit_direction }) => ({ hit_direction })),
+    data: filtered.map(({ hit_direction, result, x, y, batted_ball_type }) => ({ hit_direction, result, x, y, batted_ball_type })),
     hits: filtered.filter((pa) => SPRAY_CHART_HIT_RESULTS.has(pa.result)).length,
     outs: filtered.filter((pa) => SPRAY_CHART_OUT_RESULTS.has(pa.result)).length,
   };

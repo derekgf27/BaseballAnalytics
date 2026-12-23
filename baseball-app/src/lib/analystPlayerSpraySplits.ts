@@ -1,19 +1,24 @@
 import { battingStatsFromPAs } from "@/lib/compute/battingStats";
 import { isPitcherPlayer } from "@/lib/opponentUtils";
-import { isSprayChartBipResult, isValidSprayHitDirection } from "@/lib/sprayChartFilters";
-import type { HitDirection, PlateAppearance, Player } from "@/lib/types";
+import {
+  isSprayChartBipResult,
+  isValidSprayHitDirection,
+  sprayLocationFromRow,
+  type SprayPoint,
+} from "@/lib/sprayChartFilters";
+import type { PlateAppearance, Player } from "@/lib/types";
 
 export type AnalystPlayerSpraySplits =
   | {
       mode: "batting";
       vsL: {
         hand: "L" | "R";
-        data: { hit_direction: HitDirection; result: string }[];
+        data: SprayPoint[];
         line: { pa: number; h: number; ab: number };
       } | null;
       vsR: {
         hand: "L" | "R";
-        data: { hit_direction: HitDirection; result: string }[];
+        data: SprayPoint[];
         line: { pa: number; h: number; ab: number };
       } | null;
     }
@@ -21,20 +26,20 @@ export type AnalystPlayerSpraySplits =
       mode: "pitching";
       vsL: {
         hand: "L";
-        data: { hit_direction: HitDirection; result: string }[];
+        data: SprayPoint[];
         line: { pa: number; h: number; ab: number };
       };
       vsR: {
         hand: "R";
-        data: { hit_direction: HitDirection; result: string }[];
+        data: SprayPoint[];
         line: { pa: number; h: number; ab: number };
       };
     };
 
-function bipSprayRow(pa: PlateAppearance): { hit_direction: HitDirection; result: string } | null {
+function bipSprayRow(pa: PlateAppearance): SprayPoint | null {
   if (!pa.hit_direction || !isValidSprayHitDirection(pa.hit_direction)) return null;
   if (!isSprayChartBipResult(pa.result)) return null;
-  return { hit_direction: pa.hit_direction, result: pa.result };
+  return { hit_direction: pa.hit_direction, result: pa.result, ...sprayLocationFromRow(pa) };
 }
 
 function effectiveBatterHand(bats: string | null | undefined, pitcherHand: "L" | "R"): "L" | "R" | null {
@@ -97,12 +102,12 @@ export function buildAnalystPlayerSpraySplits(
   const vsLPAsBatting = pasForSpray
     .filter((pa) => pa.pitcher_hand === "L")
     .map(bipSprayRow)
-    .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
+    .filter((x): x is SprayPoint => x != null);
 
   const vsRPAsBatting = pasForSpray
     .filter((pa) => pa.pitcher_hand === "R")
     .map(bipSprayRow)
-    .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
+    .filter((x): x is SprayPoint => x != null);
 
   function effectiveOpponentBatterHand(pa: PlateAppearance, profilePitcher: Player): "L" | "R" | null {
     const b = batsById.get(pa.batter_id);
@@ -112,12 +117,12 @@ export function buildAnalystPlayerSpraySplits(
   const vsLHBHitsPitching = pasForSpray
     .filter((pa) => effectiveOpponentBatterHand(pa, player) === "L")
     .map(bipSprayRow)
-    .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
+    .filter((x): x is SprayPoint => x != null);
 
   const vsRHBHitsPitching = pasForSpray
     .filter((pa) => effectiveOpponentBatterHand(pa, player) === "R")
     .map(bipSprayRow)
-    .filter((x): x is { hit_direction: HitDirection; result: string } => x != null);
+    .filter((x): x is SprayPoint => x != null);
 
   if (isPitcherPlayer(player)) {
     return {

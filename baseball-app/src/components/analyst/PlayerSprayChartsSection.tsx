@@ -2,17 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { TeamSprayChart } from "@/components/analyst/TeamSprayChart";
+import { SprayLocationChart } from "@/components/analyst/SprayLocationChart";
 import {
   SPRAY_CHART_HIT_RESULTS,
   SPRAY_CHART_OUT_RESULTS,
+  hasSprayLocation,
   sprayResultMatchesFilter,
+  type SprayPoint,
   type SprayResultFilterKey,
 } from "@/lib/sprayChartFilters";
 import type { AnalystPlayerSpraySplits } from "@/lib/analystPlayerSpraySplits";
-import type { HitDirection } from "@/lib/types";
 
 function filterSprayRows(
-  rows: { hit_direction: HitDirection; result: string }[],
+  rows: SprayPoint[],
   filter: SprayResultFilterKey
 ) {
   return rows.filter((r) => sprayResultMatchesFilter(r.result, filter));
@@ -56,8 +58,51 @@ export function SprayChartCardSummary({
   );
 }
 
-function toSprayChartData(rows: { hit_direction: HitDirection; result: string }[] | null | undefined) {
-  return (rows ?? []).map(({ hit_direction }) => ({ hit_direction }));
+/** "spots" = each ball where it went (needs locations); "zones" = pull / center / oppo shares. */
+export type SprayChartView = "spots" | "zones";
+
+export function sprayRowsHaveLocations(rows: readonly SprayPoint[] | null | undefined): boolean {
+  return (rows ?? []).some(hasSprayLocation);
+}
+
+export function SprayChartForView({
+  view,
+  rows,
+  hand,
+  compact,
+}: {
+  view: SprayChartView | undefined;
+  rows: SprayPoint[] | null | undefined;
+  hand: "L" | "R";
+  compact?: boolean;
+}) {
+  const list = rows ?? [];
+  const spots = view === "spots" || (view === undefined && sprayRowsHaveLocations(list));
+  if (spots) return <SprayLocationChart data={list} compact={compact} />;
+  return <TeamSprayChart data={list.map(({ hit_direction }) => ({ hit_direction }))} hand={hand} compact={compact} />;
+}
+
+/** Zones / Spots switch; only shown when some balls in play have a location. */
+export function SprayChartViewToggle({ view, onChange }: { view: SprayChartView; onChange: (v: SprayChartView) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Spray chart view" className="inline-flex rounded border border-[var(--border)] p-0.5 text-xs">
+      {(["spots", "zones"] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={view === v}
+          onClick={() => onChange(v)}
+          title={v === "spots" ? "Each ball in play where it was fielded or landed" : "Share of balls in play to pull side, center and opposite field"}
+          className={`rounded px-2 py-0.5 font-medium transition ${
+            view === v ? "bg-[var(--accent)] text-[var(--bg-base)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+          }`}
+        >
+          {v === "spots" ? "Spots" : "Zones"}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function buildFilteredSpray(
@@ -88,6 +133,7 @@ export function PlayerSprayChartsGrid({
   isSwitch = false,
   platoonScope = "all",
   chartCompact = true,
+  view,
 }: {
   spraySplits: AnalystPlayerSpraySplits;
   sprayResultFilter: SprayResultFilterKey;
@@ -96,6 +142,8 @@ export function PlayerSprayChartsGrid({
   platoonScope?: SprayPlatoonScope;
   /** `false` on compare page: larger SVG + full width for single-platoon view. */
   chartCompact?: boolean;
+  /** Omitted: spots when the sample has locations, otherwise zones. */
+  view?: SprayChartView;
 }) {
   const filteredSpray = useMemo(
     () => buildFilteredSpray(spraySplits, sprayResultFilter),
@@ -120,7 +168,7 @@ export function PlayerSprayChartsGrid({
             <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-white">vs LHB</h3>
             <SprayChartCardSummary rows={filteredSpray.vsL} line={spraySplits.vsL.line} />
             <div className="mt-3">
-              <TeamSprayChart data={toSprayChartData(filteredSpray.vsL)} hand={spraySplits.vsL.hand} compact={chartCompact} />
+              <SprayChartForView view={view} rows={(filteredSpray.vsL)} hand={spraySplits.vsL.hand} compact={chartCompact} />
             </div>
           </div>
           ) : null}
@@ -129,7 +177,7 @@ export function PlayerSprayChartsGrid({
             <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-white">vs RHB</h3>
             <SprayChartCardSummary rows={filteredSpray.vsR} line={spraySplits.vsR.line} />
             <div className="mt-3">
-              <TeamSprayChart data={toSprayChartData(filteredSpray.vsR)} hand={spraySplits.vsR.hand} compact={chartCompact} />
+              <SprayChartForView view={view} rows={(filteredSpray.vsR)} hand={spraySplits.vsR.hand} compact={chartCompact} />
             </div>
           </div>
           ) : null}
@@ -147,8 +195,8 @@ export function PlayerSprayChartsGrid({
                 </h3>
                 <SprayChartCardSummary rows={filteredSpray.vsL ?? []} line={spraySplits.vsL?.line} />
                 <div className="mt-3">
-                  <TeamSprayChart
-                    data={toSprayChartData(filteredSpray.vsL ?? [])}
+                  <SprayChartForView view={view}
+                    rows={(filteredSpray.vsL ?? [])}
                     hand={spraySplits.vsL.hand}
                     compact={chartCompact}
                   />
@@ -170,8 +218,8 @@ export function PlayerSprayChartsGrid({
                 </h3>
                 <SprayChartCardSummary rows={filteredSpray.vsR ?? []} line={spraySplits.vsR?.line} />
                 <div className="mt-3">
-                  <TeamSprayChart
-                    data={toSprayChartData(filteredSpray.vsR ?? [])}
+                  <SprayChartForView view={view}
+                    rows={(filteredSpray.vsR ?? [])}
                     hand={spraySplits.vsR.hand}
                     compact={chartCompact}
                   />
@@ -204,15 +252,22 @@ export function PlayerSprayChartsSection({
   onSprayResultFilterChange,
 }: PlayerSprayChartsSectionProps) {
   const [internalFilter, setInternalFilter] = useState<SprayResultFilterKey>("both");
+  const [view, setView] = useState<SprayChartView>("spots");
   const sprayResultFilter = controlledFilter ?? internalFilter;
   const setSprayResultFilter = onSprayResultFilterChange ?? setInternalFilter;
 
   if (!spraySplits) return null;
+  const hasLocations =
+    spraySplits.mode === "pitching"
+      ? sprayRowsHaveLocations(spraySplits.vsL.data) || sprayRowsHaveLocations(spraySplits.vsR.data)
+      : sprayRowsHaveLocations(spraySplits.vsL?.data) || sprayRowsHaveLocations(spraySplits.vsR?.data);
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-white">Spray charts</h2>
+        <div className="flex flex-wrap items-center gap-3">
+        {hasLocations ? <SprayChartViewToggle view={view} onChange={setView} /> : null}
         <label className="flex items-center gap-2 text-xs">
           <span className="font-display uppercase tracking-wider text-white">Filter</span>
           <select
@@ -226,6 +281,7 @@ export function PlayerSprayChartsSection({
             <option value="both">Hits + Outs</option>
           </select>
         </label>
+        </div>
       </div>
       <p className="text-xs text-[var(--text-muted)]">
         {spraySplits.mode === "pitching"
@@ -236,6 +292,7 @@ export function PlayerSprayChartsSection({
         spraySplits={spraySplits}
         sprayResultFilter={sprayResultFilter}
         isSwitch={isSwitch}
+        view={hasLocations ? view : "zones"}
       />
     </section>
   );

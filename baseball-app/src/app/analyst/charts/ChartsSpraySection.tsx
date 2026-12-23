@@ -1,14 +1,19 @@
 "use client";
 
-import type { SprayResultFilterKey } from "@/lib/sprayChartFilters";
-import { TeamSprayChart } from "@/components/analyst/TeamSprayChart";
-import type { HitDirection } from "@/lib/types";
+import { useState } from "react";
+import type { SprayPoint, SprayResultFilterKey } from "@/lib/sprayChartFilters";
+import {
+  SprayChartForView,
+  SprayChartViewToggle,
+  sprayRowsHaveLocations,
+  type SprayChartView,
+} from "@/components/analyst/PlayerSprayChartsSection";
 import { CHARTS_SAMPLE_WARNING_BIP } from "./chartTypes";
 import { sprayResultLabel } from "./chartsFilters";
 
 type SpraySplit = {
   pas: readonly unknown[];
-  data: { hit_direction: HitDirection }[];
+  data: SprayPoint[];
   hits: number;
   outs: number;
 };
@@ -26,11 +31,13 @@ function SprayCard({
   description,
   split,
   hand,
+  view,
 }: {
   title: string;
   description: string;
   split: SpraySplit;
   hand: "L" | "R";
+  view: SprayChartView;
 }) {
   const { pas, data, hits, outs } = split;
   return (
@@ -50,7 +57,7 @@ function SprayCard({
       )}
       {pas.length === 0 && <p className="mt-2 text-xs text-[var(--text-muted)]">No BIP in this filter.</p>}
       <div className="mt-4 min-h-[280px]">
-        <TeamSprayChart data={data} hand={hand} />
+        <SprayChartForView view={view} rows={data} hand={hand} />
       </div>
     </section>
   );
@@ -63,8 +70,17 @@ export function ChartsSpraySection({
   pitchingLhb,
   pitchingRhb,
 }: ChartsSpraySectionProps) {
+  const [chosenView, setView] = useState<SprayChartView>("spots");
+  const hasLocations = [rhb, lhb, pitchingLhb, pitchingRhb].some((s) => sprayRowsHaveLocations(s.data));
+  const view: SprayChartView = hasLocations ? chosenView : "zones";
   return (
     <>
+      {hasLocations ? (
+        <div className="flex items-center justify-end gap-2 text-xs text-[var(--text-muted)]" data-pdf-exclude>
+          <span>Spray view</span>
+          <SprayChartViewToggle view={view} onChange={setView} />
+        </div>
+      ) : null}
       <div id="charts-spray-batter" data-pdf-avoid-break className="charts-pdf-block scroll-mt-28 space-y-3">
         <h2 className="font-display text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
           Team batter — balls in play ({sprayResultLabel(spray)})
@@ -72,15 +88,17 @@ export function ChartsSpraySection({
         <div className="grid gap-6 lg:grid-cols-2">
           <SprayCard
             title="Right-handed batters"
-            description="Balls in play from RHB and switch hitters when batting right (vs LHP). Wedges = LF, CF, RF."
+            description="Balls in play from RHB and switch hitters when batting right (vs LHP). LF on the left."
             split={rhb}
             hand="R"
+            view={view}
           />
           <SprayCard
             title="Left-handed batters"
-            description="Balls in play from LHB and switch hitters when batting left (vs RHP). Wedges = LF, CF, RF."
+            description="Balls in play from LHB and switch hitters when batting left (vs RHP). LF on the left."
             split={lhb}
             hand="L"
+            view={view}
           />
         </div>
       </div>
@@ -98,12 +116,14 @@ export function ChartsSpraySection({
             description="Left-handed batters and switch hitters batting left (vs RHP)."
             split={pitchingLhb}
             hand="L"
+            view={view}
           />
           <SprayCard
             title="vs RHB"
             description="Right-handed batters and switch hitters batting right (vs LHP)."
             split={pitchingRhb}
             hand="R"
+            view={view}
           />
         </div>
       </div>

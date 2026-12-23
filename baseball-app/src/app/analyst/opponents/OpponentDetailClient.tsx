@@ -7,7 +7,13 @@ import { analystGameReviewHref, analystRecordHref } from "@/lib/analystRoutes";
 import { isGameFinalized } from "@/lib/gameRecord";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { TeamSprayChart } from "@/components/analyst/TeamSprayChart";
+import {
+  SprayChartForView,
+  SprayChartViewToggle,
+  sprayRowsHaveLocations,
+  type SprayChartView,
+} from "@/components/analyst/PlayerSprayChartsSection";
+import type { SprayPoint } from "@/lib/sprayChartFilters";
 import { TeamBattingStatsSections } from "@/components/analyst/TeamBattingStatsSections";
 import { TeamPitchingStatsSections } from "@/components/analyst/TeamPitchingStatsSections";
 import type { SplitView } from "@/components/analyst/BattingStatsSheet";
@@ -57,6 +63,9 @@ export interface OpponentDetailClientProps {
     hit_direction: string;
     result: string;
     pitcher_hand: "L" | "R" | null;
+    x?: number | null;
+    y?: number | null;
+    batted_ball_type?: string | null;
   }[];
   /** Balls in play when tagged opponent pitchers faced your batters (split vs LHB / vs RHB). */
   pitcherSprayData: {
@@ -65,6 +74,9 @@ export interface OpponentDetailClientProps {
     hit_direction: string;
     result: string;
     pitcher_hand: "L" | "R" | null;
+    x?: number | null;
+    y?: number | null;
+    batted_ball_type?: string | null;
   }[];
   /** False when no players are tagged for this opponent — stats sections still show with an empty state. */
   hasTaggedOpponentRoster: boolean;
@@ -105,6 +117,7 @@ export function OpponentDetailClient({
 }: OpponentDetailClientProps) {
   const league = useLeagueConstants();
   const [sprayResultFilter, setSprayResultFilter] = useState<"hits" | "outs" | "both">("both");
+  const [sprayViewChoice, setSprayView] = useState<SprayChartView>("spots");
   const [matchupPitcherId, setMatchupPitcherId] = useState("");
   const [pitchMatchupBatterId, setPitchMatchupBatterId] = useState("");
 
@@ -337,19 +350,19 @@ export function OpponentDetailClient({
         : SPRAY_CHART_HIT_RESULTS.has(pa.result) || SPRAY_CHART_OUT_RESULTS.has(pa.result)
   );
 
-  const rhbData: { hit_direction: HitDirection }[] = filteredPAs
+  const rhbData: SprayPoint[] = filteredPAs
     .filter((pa) => {
       const bats = batsByPlayerId.get(pa.batter_id);
       return effectiveBatterHand(bats, pa.pitcher_hand) === "R";
     })
-    .map(({ hit_direction }) => ({ hit_direction }));
+    .map(({ hit_direction, result, x, y, batted_ball_type }) => ({ hit_direction, result, x, y, batted_ball_type }));
 
-  const lhbData: { hit_direction: HitDirection }[] = filteredPAs
+  const lhbData: SprayPoint[] = filteredPAs
     .filter((pa) => {
       const bats = batsByPlayerId.get(pa.batter_id);
       return effectiveBatterHand(bats, pa.pitcher_hand) === "L";
     })
-    .map(({ hit_direction }) => ({ hit_direction }));
+    .map(({ hit_direction, result, x, y, batted_ball_type }) => ({ hit_direction, result, x, y, batted_ball_type }));
 
   const rhbPAs = filteredPAs.filter((pa) => {
     const bats = batsByPlayerId.get(pa.batter_id);
@@ -376,19 +389,22 @@ export function OpponentDetailClient({
         : SPRAY_CHART_HIT_RESULTS.has(pa.result) || SPRAY_CHART_OUT_RESULTS.has(pa.result)
   );
 
-  const pitcherVsLhbData: { hit_direction: HitDirection }[] = filteredPitcherPAs
+  const pitcherVsLhbData: SprayPoint[] = filteredPitcherPAs
     .filter((pa) => {
       const bats = batsByPlayerId.get(pa.batter_id);
       return effectiveBatterHand(bats, pa.pitcher_hand) === "L";
     })
-    .map(({ hit_direction }) => ({ hit_direction }));
+    .map(({ hit_direction, result, x, y, batted_ball_type }) => ({ hit_direction, result, x, y, batted_ball_type }));
 
-  const pitcherVsRhbData: { hit_direction: HitDirection }[] = filteredPitcherPAs
+  const pitcherVsRhbData: SprayPoint[] = filteredPitcherPAs
     .filter((pa) => {
       const bats = batsByPlayerId.get(pa.batter_id);
       return effectiveBatterHand(bats, pa.pitcher_hand) === "R";
     })
-    .map(({ hit_direction }) => ({ hit_direction }));
+    .map(({ hit_direction, result, x, y, batted_ball_type }) => ({ hit_direction, result, x, y, batted_ball_type }));
+
+  const sprayHasLocations = [rhbData, lhbData, pitcherVsLhbData, pitcherVsRhbData].some(sprayRowsHaveLocations);
+  const sprayView: SprayChartView = sprayHasLocations ? sprayViewChoice : "zones";
 
   const pitcherLhbPAs = filteredPitcherPAs.filter((pa) => {
     const bats = batsByPlayerId.get(pa.batter_id);
@@ -600,6 +616,8 @@ export function OpponentDetailClient({
       <section className="card-tech rounded-lg border border-[var(--border)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-white">Spray charts</h2>
+          <div className="flex flex-wrap items-center gap-3">
+          {sprayHasLocations ? <SprayChartViewToggle view={sprayView} onChange={setSprayView} /> : null}
           <label className="flex items-center gap-2 text-xs">
             <span className="font-display uppercase tracking-wider text-white">Filter</span>
             <select
@@ -613,6 +631,7 @@ export function OpponentDetailClient({
               <option value="both">Hits + Outs</option>
             </select>
           </label>
+          </div>
         </div>
         {!hasTaggedOpponentRoster ? (
           <p className="mt-3 text-sm text-[var(--text-muted)]">
@@ -647,7 +666,7 @@ export function OpponentDetailClient({
                       <span className="text-white"> Outs</span>
                     </p>
                     <div className="mt-4 min-h-[280px]">
-                      <TeamSprayChart data={rhbData} hand="R" />
+                      <SprayChartForView view={sprayView} rows={rhbData} hand="R" />
                     </div>
                   </section>
                   <section className="card-tech rounded-lg border border-[var(--border)] p-5">
@@ -667,7 +686,7 @@ export function OpponentDetailClient({
                       <span className="text-white"> Outs</span>
                     </p>
                     <div className="mt-4 min-h-[280px]">
-                      <TeamSprayChart data={lhbData} hand="L" />
+                      <SprayChartForView view={sprayView} rows={lhbData} hand="L" />
                     </div>
                   </section>
                 </div>
@@ -704,7 +723,7 @@ export function OpponentDetailClient({
                       <span className="text-white"> Outs</span>
                     </p>
                     <div className="mt-4 min-h-[280px]">
-                      <TeamSprayChart data={pitcherVsLhbData} hand="L" />
+                      <SprayChartForView view={sprayView} rows={pitcherVsLhbData} hand="L" />
                     </div>
                   </section>
                   <section className="card-tech rounded-lg border border-[var(--border)] p-5">
@@ -722,7 +741,7 @@ export function OpponentDetailClient({
                       <span className="text-white"> Outs</span>
                     </p>
                     <div className="mt-4 min-h-[280px]">
-                      <TeamSprayChart data={pitcherVsRhbData} hand="R" />
+                      <SprayChartForView view={sprayView} rows={pitcherVsRhbData} hand="R" />
                     </div>
                   </section>
                 </div>
