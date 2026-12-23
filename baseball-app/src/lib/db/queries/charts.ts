@@ -1,4 +1,4 @@
-import { isSprayChartBipResult } from "@/lib/sprayChartFilters";
+import { isSprayChartBipResult, sprayLocationFromRow } from "@/lib/sprayChartFilters";
 import { isClubRosterPlayer, isPitcherPlayer } from "@/lib/opponentUtils";
 import type { PlateAppearance } from "@/lib/types";
 import { getSupabase } from "./client";
@@ -20,6 +20,9 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
     result: string;
     pitcher_hand: "L" | "R" | null;
     inning_half: string | null;
+    x: number | null;
+    y: number | null;
+    batted_ball_type: string | null;
   }[]
 > {
   const supabase = await getSupabase();
@@ -39,7 +42,7 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
     (chunk) =>
       supabase
         .from("plate_appearances")
-        .select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning_half")
+        .select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning_half, hit_coord_x, hit_coord_y, batted_ball_type")
         .in("game_id", chunk)
         .order("id"),
     { label: "getSprayChartRowsForGames" }
@@ -56,6 +59,7 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
       batter_id: r.batter_id,
       pitcher_id: r.pitcher_id || null,
       hit_direction: r.hit_direction!,
+    ...sprayLocationFromRow(r),
       result: r.result,
       pitcher_hand: r.pitcher_hand === "L" || r.pitcher_hand === "R" ? r.pitcher_hand : null,
       inning_half: r.inning_half,
@@ -65,7 +69,7 @@ export async function getSprayChartRowsForGames(gameIds: string[]): Promise<
 /** Base-hit PAs with hit_direction when a club pitcher is on the mound — team pitching spray (vs LHB / vs RHB). */
 
 export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
-  { game_id: string; batter_id: string; hit_direction: string; result: string; pitcher_hand: "L" | "R" | null; inning: number | null; base_state: string | null }[]
+  { game_id: string; batter_id: string; hit_direction: string; result: string; pitcher_hand: "L" | "R" | null; inning: number | null; base_state: string | null; x: number | null; y: number | null; batted_ball_type: string | null }[]
 > {
   const supabase = await getSupabase();
   if (!supabase) return [];
@@ -84,7 +88,7 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
     inning: number | null;
     base_state: string | null;
   }>(
-    () => supabase.from("plate_appearances").select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning, base_state").order("id"),
+    () => supabase.from("plate_appearances").select("game_id, batter_id, pitcher_id, hit_direction, result, pitcher_hand, inning, base_state, hit_coord_x, hit_coord_y, batted_ball_type").order("id"),
     { label: "getTeamPlateAppearancesForPitchingSpray" }
   );
   return rows
@@ -101,6 +105,7 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
       game_id: r.game_id,
       batter_id: r.batter_id,
       hit_direction: r.hit_direction!,
+    ...sprayLocationFromRow(r),
       result: r.result,
       pitcher_hand: r.pitcher_hand === "L" || r.pitcher_hand === "R" ? r.pitcher_hand : null,
       inning: typeof r.inning === "number" ? r.inning : null,
@@ -113,7 +118,7 @@ export async function getTeamPlateAppearancesForPitchingSpray(): Promise<
  */
 
 export async function getTeamPlateAppearancesForSpray(): Promise<
-  { game_id: string; batter_id: string; hit_direction: string; result: string; pitcher_hand: "L" | "R" | null; inning: number | null; base_state: string | null }[]
+  { game_id: string; batter_id: string; hit_direction: string; result: string; pitcher_hand: "L" | "R" | null; inning: number | null; base_state: string | null; x: number | null; y: number | null; batted_ball_type: string | null }[]
 > {
   const supabase = await getSupabase();
   if (!supabase) return [];
@@ -132,7 +137,7 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
     (chunk) =>
       supabase
         .from("plate_appearances")
-        .select("game_id, batter_id, hit_direction, result, pitcher_hand, inning, base_state")
+        .select("game_id, batter_id, hit_direction, result, pitcher_hand, inning, base_state, hit_coord_x, hit_coord_y, batted_ball_type")
         .in("batter_id", chunk)
         .order("id"),
     { label: "getTeamPlateAppearancesForSpray" }
@@ -146,10 +151,11 @@ export async function getTeamPlateAppearancesForSpray(): Promise<
   ).map((r) => ({
     ...r,
     hit_direction: r.hit_direction!,
+    ...sprayLocationFromRow(r),
     pitcher_hand: r.pitcher_hand === "L" || r.pitcher_hand === "R" ? r.pitcher_hand : null,
     inning: typeof r.inning === "number" ? r.inning : null,
     base_state: r.base_state ?? null,
-  })) as { game_id: string; batter_id: string; hit_direction: string; result: string; pitcher_hand: "L" | "R" | null; inning: number | null; base_state: string | null }[];
+  })) as { game_id: string; batter_id: string; hit_direction: string; result: string; pitcher_hand: "L" | "R" | null; inning: number | null; base_state: string | null; x: number | null; y: number | null; batted_ball_type: string | null }[];
 }
 
 /** Team batting PAs for objective charts (discipline/contact/situational/player compare). */

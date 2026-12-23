@@ -1782,3 +1782,21 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .reports-tab-enter {
   animation: reports-tab-in 0.18s ease-out both;
 }
+/* Spray chart (batted-ball locations). Categorical slots validated for both themes
+   (dataviz validator, all pairs): single / extra-base hit / home run; outs stay neutral. */
+.spray-loc {
+  --spray-1b: #338ced;
+  --spray-xbh: #e76624;
+  --spray-hr: #00a888;
+  --spray-out: #8b95a1;
+  --spray-surface: var(--bg-card);
+  --spray-grass: color-mix(in srgb, #2f7d4a 16%, var(--bg-card));
+  --spray-dirt: color-mix(in srgb, #a0703c 18%, var(--bg-card));
+  --spray-line: color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+:root[data-theme="light"] .spray-loc {
+  --spray-1b: #257de0;
+  --spray-xbh: #f47230;
+  --spray-hr: #00b894;
+  --spray-out: #8a94a0;
+}

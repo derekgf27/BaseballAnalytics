@@ -24,6 +24,9 @@ export type SprayChartRow = {
   pitcher_hand: "L" | "R" | null;
   inning: number | null;
   base_state: string | null;
+  x?: number | null;
+  y?: number | null;
+  batted_ball_type?: string | null;
 };
 
 export type ChartPaRow = {
