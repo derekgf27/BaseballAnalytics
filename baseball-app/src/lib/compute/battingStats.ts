@@ -2,7 +2,7 @@
  * Compute traditional and advanced batting stats (AVG, OBP, SLG, OPS, OPS+, wOBA) from plate appearance events.
  */
 
-import { DEFAULT_LEAGUE_CONSTANTS, type LeagueConstants } from "./leagueConstants";
+import { DEFAULT_LEAGUE_CONSTANTS, wrcPlusFromWoba, type LeagueConstants } from "./leagueConstants";
 import { pitchOutcomeStrikesThrownIncrement } from "@/lib/compute/pitchSequence";
 import { paErrorFielderIds } from "@/lib/record/recordPaFielding";
 import type { BattingStats, PAResult, PitchEvent, PlateAppearance } from "@/lib/types";
@@ -99,10 +99,11 @@ export function battingStatsFromPAs(
   const ops = obp + slg;
   const opsPlus = leagueOPS > 0 ? Math.round(100 * (ops / leagueOPS)) : 100;
 
+  // Intentional walks are left out of wOBA (numerator and denominator), as FanGraphs does.
   const wobaDenom = ab + bb + hbp + sf;
   const woba =
     wobaDenom >= 1
-      ? (WOBA_WEIGHTS.bb * walks +
+      ? (WOBA_WEIGHTS.bb * bb +
           WOBA_WEIGHTS.hbp * hbp +
           WOBA_WEIGHTS.single * single +
           WOBA_WEIGHTS.double * double +
@@ -113,6 +114,20 @@ export function battingStatsFromPAs(
 
   const kPct = pa > 0 ? so / pa : 0;
   const bbPct = pa > 0 ? walks / pa : 0;
+
+  const iso = slg - avg;
+  const babipDenom = ab - so - hr + sf;
+  const babip = babipDenom > 0 ? (h - hr) / babipDenom : undefined;
+  const wrcPlus = wrcPlusFromWoba(woba, wobaDenom, league);
+  const withDirection = pas.filter((p) => p.hit_direction != null);
+  const pullPct =
+    withDirection.length > 0
+      ? withDirection.filter((p) => p.hit_direction === "pulled").length / withDirection.length
+      : undefined;
+  const oppoPct =
+    withDirection.length > 0
+      ? withDirection.filter((p) => p.hit_direction === "opposite_field").length / withDirection.length
+      : undefined;
 
   // Only PAs with a pitch count: imported games have none until their pitches are logged.
   const withPitchCount = pas.filter((p) => typeof p.pitches_seen === "number" && p.pitches_seen >= 0);
@@ -127,6 +142,10 @@ export function battingStatsFromPAs(
     ops,
     opsPlus,
     woba,
+    iso,
+    ...(babip !== undefined ? { babip } : {}),
+    ...(wrcPlus !== undefined ? { wrcPlus } : {}),
+    ...(pullPct !== undefined ? { pullPct, oppoPct } : {}),
     pa,
     ab,
     h,
@@ -200,7 +219,7 @@ export function lineupAggregateFromBattingStats(
     const wobaDenom = ab + bb + hbp + sf;
     const woba =
       wobaDenom >= 1
-        ? (WOBA_WEIGHTS.bb * walks +
+        ? (WOBA_WEIGHTS.bb * bb +
             WOBA_WEIGHTS.hbp * hbp +
             WOBA_WEIGHTS.single * single +
             WOBA_WEIGHTS.double * double +

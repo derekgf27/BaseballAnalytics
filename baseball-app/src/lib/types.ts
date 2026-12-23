@@ -303,6 +303,15 @@ export interface BattingStats {
   ops: number;
   opsPlus: number;
   woba: number;
+  /** Isolated power: SLG − AVG. */
+  iso?: number;
+  /** Batting average on balls in play: (H − HR) ÷ (AB − SO − HR + SF). */
+  babip?: number;
+  /** Weighted runs created plus: runs created per PA vs league average (100 = average). */
+  wrcPlus?: number;
+  /** Batted balls with a direction: share pulled / to the opposite field (0–1). */
+  pullPct?: number;
+  oppoPct?: number;
   /** Raw counts (included when computed from PAs; used on stats page). */
   /** Distinct games with ≥1 PA (or split-specific: ≥1 PA in that split). */
   gp?: number;
@@ -437,6 +446,8 @@ export interface PitchingRateLine {
   kPct: number;
   /** (BB + IBB) / PA (0–1). */
   bbPct: number;
+  /** K% − BB% (0–1 scale; can be negative). */
+  kBbPct?: number;
   /** Pitches per PA when pitch counts exist; otherwise null. */
   pPa: number | null;
   /** Sum of `pitches_seen` on PAs where pitch count is recorded; otherwise null. */
@@ -642,8 +653,14 @@ export interface PitchingStats {
   /** Walks: BB + IBB. */
   bb: number;
   hbp: number;
-  /** FIP with constant ~3.10, scaled to regulation-inning ERA. */
+  /** FIP with the league's constant, scaled to regulation-inning ERA. */
   fip: number;
+  /** FIP vs league ERA (100 = average, lower is better); omitted without a league ERA. */
+  fipMinus?: number;
+  /** Sacrifice flies allowed (for BABIP). */
+  sf?: number;
+  /** BABIP allowed: (H − HR) ÷ (AB − SO − HR + SF). */
+  babip?: number;
   whip: number;
   /** Fielding errors charged to this player in this sample (same basis as batting `e`). */
   e?: number;

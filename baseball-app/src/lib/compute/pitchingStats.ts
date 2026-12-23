@@ -3,7 +3,7 @@
  * R/ER can credit a different pitcher per scorer via `runs_scored_charged_pitcher_by_scorer`.
  */
 
-import { DEFAULT_LEAGUE_CONSTANTS, type LeagueConstants } from "./leagueConstants";
+import { DEFAULT_LEAGUE_CONSTANTS, fipMinusFromFip, type LeagueConstants } from "./leagueConstants";
 import {
   fieldingErrorsByPlayerFromPas,
   isBasesEmpty,
@@ -86,6 +86,12 @@ function countByResult(pas: PlateAppearance[], result: PAResult): number {
 }
 
 /** Opponent AB while facing this pitcher (mirrors batting `ab` in `battingStatsFromPAs`). */
+/** BABIP allowed: (H − HR) ÷ (AB − SO − HR + SF); undefined with no balls in play. */
+function babipAgainst(h: number, hr: number, ab: number, so: number, sf: number): number | undefined {
+  const den = ab - so - hr + sf;
+  return den > 0 ? (h - hr) / den : undefined;
+}
+
 function atBatsAgainst(pas: PlateAppearance[]): number {
   const pa = pas.length;
   const bb = countByResult(pas, "bb");
@@ -390,6 +396,7 @@ function buildRateLine(pas: PlateAppearance[]) {
     hr7: ip > 0 ? (rate * hr) / ip : 0,
     kPct: paCount > 0 ? so / paCount : 0,
     bbPct: paCount > 0 ? bb / paCount : 0,
+    kBbPct: paCount > 0 ? (so - bb) / paCount : 0,
     pPa,
     pitchesThrown,
     strikePct: pitchSumStrike > 0 ? strikeSum / pitchSumStrike : null,
@@ -479,6 +486,9 @@ export function buildPitchingStatsLine(
     ip > 0 ? (13 * hr + 3 * (bb + hbp) - 2 * so) / ip + league.fipConstant : 0;
   const fip =
     ip > 0 ? fipRaw * (REGULATION_INNINGS / MLB_ERA_SCALE_INNINGS) : 0;
+  const fipMinus = fipMinusFromFip(fip, ip, league);
+  const sf = countByResult(pas, "sac_fly") + countByResult(pas, "sac");
+  const babip = babipAgainst(h, hr, abAgainst, so, sf);
 
   const rates = buildRateLine(pas);
   mergeContactProfileIntoPitchingRates(rates, pas, eventsByPaId);
@@ -512,6 +522,9 @@ export function buildPitchingStatsLine(
     bb,
     hbp,
     fip,
+    ...(fipMinus !== undefined ? { fipMinus } : {}),
+    sf,
+    ...(babip !== undefined ? { babip } : {}),
     whip,
     rates,
   };
@@ -966,6 +979,9 @@ export function aggregatePitchingTeamLine(
     ip > 0 ? (13 * hr + 3 * (bb + hbp) - 2 * so) / ip + league.fipConstant : 0;
   const fip =
     ip > 0 ? fipRaw * (REGULATION_INNINGS / MLB_ERA_SCALE_INNINGS) : 0;
+  const fipMinus = fipMinusFromFip(fip, ip, league);
+  const sf = L.reduce((s, l) => s + (l.sf ?? 0), 0);
+  const babip = babipAgainst(h, hr, abAgainst, so, sf);
 
   const ratesPa = L.reduce((s, l) => s + l.rates.pa, 0);
   const rate = REGULATION_INNINGS;
@@ -979,6 +995,7 @@ export function aggregatePitchingTeamLine(
     hr7: ip > 0 ? (rate * hr) / ip : 0,
     kPct: ratesPa > 0 ? so / ratesPa : 0,
     bbPct: ratesPa > 0 ? bb / ratesPa : 0,
+    kBbPct: ratesPa > 0 ? (so - bb) / ratesPa : 0,
     pPa: weightedRateByPa(L, (r) => r.pPa),
     pitchesThrown: L.reduce((s, l) => s + (l.rates.pitchesThrown ?? 0), 0) || null,
     strikePct: weightedRateByPa(L, (r) => r.strikePct),
@@ -1014,6 +1031,9 @@ export function aggregatePitchingTeamLine(
     bb,
     hbp,
     fip,
+    ...(fipMinus !== undefined ? { fipMinus } : {}),
+    sf,
+    ...(babip !== undefined ? { babip } : {}),
     whip,
     e,
     w,

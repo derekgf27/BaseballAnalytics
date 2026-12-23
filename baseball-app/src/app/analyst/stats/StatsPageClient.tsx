@@ -1,5 +1,8 @@
 "use client";
 
+import { applyLeague } from "@/lib/compute/applyLeague";
+import { useLeagueConstants } from "@/components/shared/LeagueConstantsProvider";
+
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { useIsClient } from "@/hooks/useIsClient";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -114,6 +117,7 @@ export function StatsPageClient({
   playerIdToName = {},
   statsUrlState,
 }: StatsPageClientProps) {
+  const league = useLeagueConstants();
   const batters = useMemo(() => initialBatters ?? initialPlayers ?? [], [initialBatters, initialPlayers]);
   const batterIds = useMemo(() => batters.map((p) => p.id), [batters]);
   const pitchers = useMemo(() => initialPitchers ?? [], [initialPitchers]);
@@ -437,15 +441,15 @@ export function StatsPageClient({
 
   const displayBattingStatsWithSplits = useMemo(() => {
     if (!batOpponentKey || !battingMatchupPayload) return initialBattingStatsWithSplits;
-    return computeBattingStatsWithSplitsFromPas(
+    return applyLeague(computeBattingStatsWithSplitsFromPas(
       batterIds,
       filteredMatchupPas ?? [],
       battingMatchupPayload.baserunningByPlayerId,
       startedGamesForBattingRecompute,
       filteredBattingPitchEvents,
       battingMatchupPayload.games
-    );
-  }, [
+    ), league);
+  }, [league, 
     batOpponentKey,
     filteredMatchupPas,
     filteredBattingPitchEvents,
@@ -568,15 +572,15 @@ export function StatsPageClient({
 
   const displayPitchingStatsWithSplits = useMemo(() => {
     if (!pitchOpponentKey || !pitchingMatchupPayload) return initialPitchingStatsWithSplits;
-    return computePitchingStatsWithSplitsForRoster(
+    return applyLeague(computePitchingStatsWithSplitsForRoster(
       pitcherIds,
       filteredPitchingMatchupPas ?? [],
       pitchStarterMapForRecompute,
       pitchBatterBatsMap,
       filteredPitchingPitchEvents,
       displayPitchingGames
-    );
-  }, [
+    ), league);
+  }, [league, 
     pitchOpponentKey,
     filteredPitchingMatchupPas,
     filteredPitchingPitchEvents,

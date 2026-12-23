@@ -1,5 +1,8 @@
 "use client";
 
+import { applyLeague } from "@/lib/compute/applyLeague";
+import { useLeagueConstants } from "@/components/shared/LeagueConstantsProvider";
+
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { analystPlayerProfileHref } from "@/lib/analystRoutes";
@@ -76,6 +79,9 @@ type PitchSortKey =
   | "hbp"
   | "era"
   | "fip"
+  | "fipMinus"
+  | "babip"
+  | "kBbPct"
   | "whip"
   | "k7"
   | "bb7"
@@ -164,6 +170,7 @@ const COLUMNS: {
   { key: "ip", label: "IP", align: "right", format: "ip", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.ip },
   { key: "h", label: "H", align: "right", format: "int", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.h, borderLeft: true },
   { key: "baa", label: "BAA", align: "right", format: "avgAgainst", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.baa },
+  { key: "babip", label: "BABIP", align: "right", format: "avgPitchType", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.babipPitch },
   { key: "r", label: "R", align: "right", format: "int", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.r },
   { key: "ir", label: "IR", align: "right", format: "int", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.ir },
   { key: "irs", label: "IRS", align: "right", format: "int", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.irs },
@@ -174,6 +181,7 @@ const COLUMNS: {
   { key: "hbp", label: "HBP", align: "right", format: "int", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.hbp },
   { key: "era", label: `ERA (${RI})`, align: "right", format: "era", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.era, borderLeft: true },
   { key: "fip", label: `FIP (${RI})`, align: "right", format: "era", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.fip },
+  { key: "fipMinus", label: "FIP-", align: "right", format: "int", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.fipMinus },
   { key: "whip", label: "WHIP", align: "right", format: "era", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.whip },
   { key: "k7", label: `K/${RI}`, align: "right", format: "rate7", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.k7, borderLeft: true },
   { key: "bb7", label: `BB/${RI}`, align: "right", format: "rate7", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.bb7 },
@@ -181,6 +189,7 @@ const COLUMNS: {
   { key: "hr7", label: `HR/${RI}`, align: "right", format: "rate7", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.hr7 },
   { key: "kPct", label: "K%", align: "right", format: "pct", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.kPctPitch },
   { key: "bbPct", label: "BB%", align: "right", format: "pct", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.bbPctPitch },
+  { key: "kBbPct", label: "K-BB%", align: "right", format: "pct", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.kBbPctPitch },
   { key: "strikePct", label: "Strike%", align: "right", format: "pct", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.strikePctPitch, borderLeft: true },
   { key: "fpsPct", label: "FPS%", align: "right", format: "pct", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.fpsPctPitch },
   { key: "pPa", label: "P/PA", align: "right", format: "pPa", tooltip: PITCHING_STAT_HEADER_TOOLTIPS.pPaPitch },
@@ -620,6 +629,8 @@ const PITCH_TYPE_K_SORT_KEYS = new Set<PitchSortKey>(allPitchTypeResultSortKeys(
 const LOWER_BETTER = new Set<PitchSortKey>([
   "era",
   "fip",
+  "fipMinus",
+  "babip",
   "whip",
   "h",
   "r",
@@ -964,6 +975,12 @@ function getPitchingStatValue(stats: PitchingStats | undefined, key: PitchSortKe
       return stats.e ?? 0;
     case "fip":
       return stats.fip;
+    case "fipMinus":
+      return stats.fipMinus;
+    case "babip":
+      return stats.babip;
+    case "kBbPct":
+      return stats.rates.kBbPct ?? (stats.rates.pa > 0 ? stats.rates.kPct - stats.rates.bbPct : undefined);
     case "whip":
       return stats.whip;
     case "k7":
@@ -1229,6 +1246,7 @@ export function PitchingStatsSheet({
   starterGameIdsByPlayer = {},
   games,
 }: PitchingStatsSheetProps) {
+  const league = useLeagueConstants();
   const [searchInternal, setSearchInternal] = useState("");
   const searchControlled = onSearchQueryChange != null;
   const search = searchControlled ? (searchQueryProp ?? "") : searchInternal;
@@ -1419,7 +1437,7 @@ export function PitchingStatsSheet({
       if (effectiveFinalCountBucket != null) {
         if (needsLiveFilter) {
           const starters = new Set(starterGameIdsByPlayer[p.id] ?? []);
-          s = pitchingStatsForSheetLiveFilters(
+          s = applyLeague(pitchingStatsForSheetLiveFilters(
             p.id,
             pas,
             effectiveSplitView,
@@ -1430,7 +1448,7 @@ export function PitchingStatsSheet({
             batterBatsMap,
             pitchEvents,
             gameOurSideById.size ? gameOurSideById : undefined
-          );
+          ), league);
         } else {
           const map = getPitchingFinalCountMapForSplit(
             pitchingStatsWithSplits,
@@ -1459,7 +1477,7 @@ export function PitchingStatsSheet({
         }
       } else if (needsLiveFilter) {
         const starters = new Set(starterGameIdsByPlayer[p.id] ?? []);
-        s = pitchingStatsForSheetLiveFilters(
+        s = applyLeague(pitchingStatsForSheetLiveFilters(
           p.id,
           pas!,
           effectiveSplitView,
@@ -1470,7 +1488,7 @@ export function PitchingStatsSheet({
           batterBatsMap,
           pitchEvents,
           gameOurSideById.size ? gameOurSideById : undefined
-        );
+        ), league);
       } else {
         s = getPitchingLineForSheet(
           pitchingStatsWithSplits,
@@ -1483,7 +1501,7 @@ export function PitchingStatsSheet({
       if (s) out[p.id] = s;
     }
     return out;
-  }, [players, pitchingStatsWithSplits, effectiveSplitView, effectiveVenueFilter, effectiveFinalCountBucket, effectiveRunnersFilter, effectiveColumnMode, pitchTypeCountStateRatesByPitcher, countStateContactByPitcher, pas, pitchEvents, batterBatsMap, starterGameIdsByPlayer, gameOurSideById]);
+  }, [league, players, pitchingStatsWithSplits, effectiveSplitView, effectiveVenueFilter, effectiveFinalCountBucket, effectiveRunnersFilter, effectiveColumnMode, pitchTypeCountStateRatesByPitcher, countStateContactByPitcher, pas, pitchEvents, batterBatsMap, starterGameIdsByPlayer, gameOurSideById]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1539,8 +1557,8 @@ export function PitchingStatsSheet({
     const lines = filtered
       .map((p) => initialPitchingStats[p.id])
       .filter((s): s is PitchingStats => s != null);
-    return aggregatePitchingTeamLine(lines);
-  }, [filtered, initialPitchingStats]);
+    return applyLeague(aggregatePitchingTeamLine(lines), league);
+  }, [league, filtered, initialPitchingStats]);
 
   const handleSort = (key: PitchSortKey) => {
     if (sortKey === key) {
