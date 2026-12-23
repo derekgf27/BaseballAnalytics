@@ -1,7 +1,7 @@
 /** Explicit Supabase column lists — avoids `select("*")` over-fetching. */
 
 export const GAME_COLUMNS =
-  "id, date, home_team, away_team, our_side, game_time, final_score_home, final_score_away, starting_pitcher_home_id, starting_pitcher_away_id, save_pitcher_id, winning_pitcher_id, losing_pitcher_id, our_sp_plan_notes, pitch_tracker_group_id, pitch_tracker_batter_id, pitch_tracker_batter_slot, pitch_tracker_outs, pitch_tracker_pitcher_id, pitch_tracker_mound_pitcher_id, pitch_tracker_balls, pitch_tracker_strikes, club, created_at";
+  "id, date, home_team, away_team, our_side, game_time, final_score_home, final_score_away, starting_pitcher_home_id, starting_pitcher_away_id, save_pitcher_id, winning_pitcher_id, losing_pitcher_id, our_sp_plan_notes, pitch_tracker_group_id, pitch_tracker_batter_id, pitch_tracker_batter_slot, pitch_tracker_outs, pitch_tracker_pitcher_id, pitch_tracker_mound_pitcher_id, pitch_tracker_balls, pitch_tracker_strikes, club, data_source, created_at";
 
 export const PLAYER_COLUMNS =
   "id, name, jersey, positions, primary_position, bats, throws, height_in, weight_lb, hometown, birth_date, opponent_team, roster_status, staff_notes, is_active, club, created_at";

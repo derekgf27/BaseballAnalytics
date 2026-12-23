@@ -2,6 +2,7 @@
  * Compute traditional and advanced batting stats (AVG, OBP, SLG, OPS, OPS+, wOBA) from plate appearance events.
  */
 
+import { DEFAULT_LEAGUE_CONSTANTS, type LeagueConstants } from "./leagueConstants";
 import { pitchOutcomeStrikesThrownIncrement } from "@/lib/compute/pitchSequence";
 import { paErrorFielderIds } from "@/lib/record/recordPaFielding";
 import type { BattingStats, PAResult, PitchEvent, PlateAppearance } from "@/lib/types";
@@ -10,7 +11,6 @@ function countByResult(pas: PlateAppearance[], result: PAResult): number {
   return pas.filter((pa) => pa.result === result).length;
 }
 
-const DEFAULT_LEAGUE_OPS = 0.73;
 
 /** Normalize `base_state` to three chars: 1st, 2nd, 3rd occupied (e.g. `"100"` = 1st only). */
 export function normBaseState(baseState: string | null | undefined): string {
@@ -53,15 +53,6 @@ export function fieldingErrorsByPlayerFromPas(pas: PlateAppearance[]): Record<st
   return counts;
 }
 
-/** wOBA linear weights (typical run environment; adjust per league if needed) */
-const WOBA_WEIGHTS = {
-  bb: 0.69,
-  hbp: 0.72,
-  single: 0.89,
-  double: 1.27,
-  triple: 1.62,
-  hr: 2.1,
-} as const;
 
 /**
  * Compute AVG, OBP, SLG, OPS, OPS+, wOBA from a player's plate appearances.
@@ -69,8 +60,10 @@ const WOBA_WEIGHTS = {
  */
 export function battingStatsFromPAs(
   pas: PlateAppearance[],
-  leagueOPS = DEFAULT_LEAGUE_OPS
+  league: LeagueConstants = DEFAULT_LEAGUE_CONSTANTS
 ): BattingStats | null {
+  const leagueOPS = league.leagueOps;
+  const WOBA_WEIGHTS = league.wobaWeights;
   if (pas.length === 0) return null;
 
   const pa = pas.length;
@@ -173,8 +166,10 @@ export type LineupAggregateRates = Pick<
  */
 export function lineupAggregateFromBattingStats(
   batters: BattingStats[],
-  leagueOPS = DEFAULT_LEAGUE_OPS
+  league: LeagueConstants = DEFAULT_LEAGUE_CONSTANTS
 ): LineupAggregateRates | null {
+  const leagueOPS = league.leagueOps;
+  const WOBA_WEIGHTS = league.wobaWeights;
   if (batters.length === 0) return null;
 
   const pa = batters.reduce((s, b) => s + (b.pa ?? 0), 0);

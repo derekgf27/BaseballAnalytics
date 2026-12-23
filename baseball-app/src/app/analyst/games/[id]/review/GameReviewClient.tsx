@@ -308,6 +308,11 @@ export function GameReviewClient({
         <div className="min-w-0 space-y-2">
           <p className="font-display text-sm font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Review
+            {game.data_source === "imported" ? (
+              <span className="ml-2 normal-case tracking-normal" title="Not recorded live in the app">
+                · Imported from league play-by-play
+              </span>
+            ) : null}
           </p>
           <h1 className="font-display text-2xl font-semibold leading-snug tracking-tight text-[var(--text)] sm:text-3xl">
             {gameLabel}
