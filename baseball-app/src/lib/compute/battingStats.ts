@@ -114,12 +114,11 @@ export function battingStatsFromPAs(
   const kPct = pa > 0 ? so / pa : 0;
   const bbPct = pa > 0 ? walks / pa : 0;
 
-  const hasPitchData = pas.some((p) => p.pitches_seen != null && p.pitches_seen >= 0);
-  const pitchesSeenTotal = pas.reduce(
-    (sum, p) => sum + (typeof p.pitches_seen === "number" && p.pitches_seen >= 0 ? p.pitches_seen : 0),
-    0
-  );
-  const pPa = hasPitchData && pa > 0 ? pitchesSeenTotal / pa : undefined;
+  // Only PAs with a pitch count: imported games have none until their pitches are logged.
+  const withPitchCount = pas.filter((p) => typeof p.pitches_seen === "number" && p.pitches_seen >= 0);
+  const hasPitchData = withPitchCount.length > 0;
+  const pitchesSeenTotal = withPitchCount.reduce((sum, p) => sum + (p.pitches_seen as number), 0);
+  const pPa = hasPitchData ? pitchesSeenTotal / withPitchCount.length : undefined;
 
   return {
     avg,
@@ -147,6 +146,7 @@ export function battingStatsFromPAs(
     kPct,
     bbPct,
     pitchesSeenTotal: hasPitchData ? pitchesSeenTotal : undefined,
+    pitchesSeenPa: hasPitchData ? withPitchCount.length : undefined,
     pPa,
   };
 }
@@ -210,7 +210,9 @@ export function lineupAggregateFromBattingStats(
         : 0;
 
     const pitchSum = batters.reduce((s, b) => s + (b.pitchesSeenTotal ?? 0), 0);
-    const pPa = pa >= 1 && pitchSum > 0 ? pitchSum / pa : undefined;
+    // Lines from before pitchesSeenPa existed count every PA, as they always did.
+    const pitchPa = batters.reduce((s, b) => s + (b.pitchesSeenTotal != null ? (b.pitchesSeenPa ?? b.pa ?? 0) : 0), 0);
+    const pPa = pitchPa >= 1 && pitchSum > 0 ? pitchSum / pitchPa : undefined;
 
     const so = batters.reduce((s, b) => s + (b.so ?? 0), 0);
     const kPct = pa > 0 ? so / pa : 0;

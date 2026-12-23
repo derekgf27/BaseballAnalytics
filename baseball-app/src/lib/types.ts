@@ -341,7 +341,9 @@ export interface BattingStats {
   bbPct?: number;
   /** Sum of pitches_seen across PAs (when recorded). */
   pitchesSeenTotal?: number;
-  /** Pitches per PA = total pitches seen ÷ PA (only when at least one PA has pitch count). */
+  /** PAs with a recorded pitch count (imported games may have none). */
+  pitchesSeenPa?: number;
+  /** Pitches per PA = total pitches seen ÷ PAs with a pitch count (only when at least one has one). */
   pPa?: number;
   /** Swings ÷ pitches with a pitch log (0–1). */
   swingPct?: number;

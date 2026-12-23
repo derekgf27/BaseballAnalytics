@@ -24,6 +24,7 @@ import type { Game, Player } from "@/lib/types";
 import { OpponentLineupModal } from "@/components/analyst/OpponentLineupModal";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 import {
+  analystGamePitchesHref,
   analystGameReviewHref,
   analystLineupHref,
   analystRecordHref,
@@ -279,6 +280,14 @@ export function GamesPageClient({
                 >
                   {finalized ? "Review" : "Record"}
                 </Link>
+                {canEdit && g.data_source === "imported" ? (
+                  <Link
+                    href={analystGamePitchesHref(g.id)}
+                    className="inline-flex min-h-[40px] items-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--accent-dim)]"
+                  >
+                    Log pitches
+                  </Link>
+                ) : null}
                 {canEdit && !finalized ? (
                   <button
                     type="button"

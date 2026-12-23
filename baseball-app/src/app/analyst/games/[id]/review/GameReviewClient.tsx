@@ -9,7 +9,7 @@ import { BoxScore } from "@/components/analyst/BoxScore";
 import { computeGameBatting } from "@/components/analyst/GameBattingTable";
 import type { PitcherOfficialTotals } from "@/lib/db/queries";
 import { formatDateMMDDYYYY } from "@/lib/format";
-import { analystGameLogHref, analystRecordHref } from "@/lib/analystRoutes";
+import { analystGameLogHref, analystGamePitchesHref, analystRecordHref } from "@/lib/analystRoutes";
 import { isGameFinalized } from "@/lib/gameRecord";
 import { matchupLabelUsFirst } from "@/lib/opponentUtils";
 import { downloadClassicBoxScorePdf } from "@/lib/reports/boxScorePdf";
@@ -321,6 +321,16 @@ export function GameReviewClient({
             <Link href={logHref} className={crumbClass}>
               Edit PAs
             </Link>
+            {game.data_source === "imported" ? (
+              <>
+                <span className={crumbMuted} aria-hidden>
+                  /
+                </span>
+                <Link href={analystGamePitchesHref(game.id)} className={crumbClass}>
+                  Log pitches
+                </Link>
+              </>
+            ) : null}
             {!finalized ? (
               <>
                 <span className={crumbMuted} aria-hidden>
