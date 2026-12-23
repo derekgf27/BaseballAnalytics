@@ -131,8 +131,9 @@ export interface PlateAppearance {
   outs: number;
   base_state: BaseState;
   score_diff: number;
-  count_balls: number;
-  count_strikes: number;
+  /** Final count; null when unknown (imported games have no real pitch data). */
+  count_balls: number | null;
+  count_strikes: number | null;
   result: PAResult;
   contact_quality: ContactQuality | null;
   hit_direction: HitDirection | null;
@@ -141,6 +142,8 @@ export interface PlateAppearance {
   /** Exact spot of the batted ball, MLB chart coordinates (0–250; home plate near 125, 200). */
   hit_coord_x?: number | null;
   hit_coord_y?: number | null;
+  /** Outs made during this PA, runners included (CS, runner thrown out, DP). Null = from `result`. */
+  outs_on_play?: number | null;
   pitches_seen: number | null;
   /** Pitches that count as strikes (incl. fouls); paired with `pitches_seen` for strike%. */
   strikes_thrown: number | null;
@@ -338,7 +341,9 @@ export interface BattingStats {
   bbPct?: number;
   /** Sum of pitches_seen across PAs (when recorded). */
   pitchesSeenTotal?: number;
-  /** Pitches per PA = total pitches seen ÷ PA (only when at least one PA has pitch count). */
+  /** PAs with a recorded pitch count (imported games may have none). */
+  pitchesSeenPa?: number;
+  /** Pitches per PA = total pitches seen ÷ PAs with a pitch count (only when at least one has one). */
   pPa?: number;
   /** Swings ÷ pitches with a pitch log (0–1). */
   swingPct?: number;

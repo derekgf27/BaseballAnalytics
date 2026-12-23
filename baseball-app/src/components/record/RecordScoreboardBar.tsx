@@ -38,7 +38,7 @@ const PAD_DOT: Record<PitchTrackerPadHealthAlert["level"], string> = {
   error: "bg-[var(--danger)]",
 };
 
-function MiniDiamond({ bases }: { bases: RecordScoreboardBarProps["bases"] }) {
+export function MiniDiamond({ bases }: { bases: RecordScoreboardBarProps["bases"] }) {
   // Squares rotated 45°: 2nd top, 1st right, 3rd left.
   const spots: [number, number][] = [
     [27, 17],
@@ -68,7 +68,7 @@ function MiniDiamond({ bases }: { bases: RecordScoreboardBarProps["bases"] }) {
   );
 }
 
-function OutDots({ outs }: { outs: number }) {
+export function OutDots({ outs }: { outs: number }) {
   return (
     <span className="flex items-center gap-1" role="img" aria-label={`${outs} out${outs === 1 ? "" : "s"}`}>
       {[0, 1, 2].map((i) => (

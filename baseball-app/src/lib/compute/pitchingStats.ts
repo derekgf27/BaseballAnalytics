@@ -55,7 +55,15 @@ export function earnedRunsOnPlateAppearance(pa: PlateAppearance): number {
   return n;
 }
 
-/** Outs recorded against the pitcher on this PA (for IP). */
+/**
+ * Outs recorded against the pitcher on this PA (for IP): the stored outs on the play when known
+ * (runners caught stealing, double plays, ...), else the outs the result itself makes.
+ */
+export function outsOnPlateAppearance(pa: Pick<PlateAppearance, "result" | "outs_on_play">): number {
+  return pa.outs_on_play ?? outsRecordedAgainstPitcher(pa.result);
+}
+
+/** Outs the result itself makes (batter's out; 2 for GIDP). */
 export function outsRecordedAgainstPitcher(result: PAResult): number {
   if (result === "gidp") return 2;
   if (
@@ -103,7 +111,7 @@ function accumulatePitchingNonRunCounts(pas: PlateAppearance[]) {
   let hr = 0;
 
   for (const pa of pas) {
-    totalOuts += outsRecordedAgainstPitcher(pa.result);
+    totalOuts += outsOnPlateAppearance(pa);
     if (HIT_RESULTS.has(pa.result)) {
       h += 1;
       if (pa.result === "hr") hr += 1;

@@ -12,7 +12,7 @@
  */
 
 import { runsOnPaForLinescore } from "@/lib/compute/boxScore";
-import { outsRecordedAgainstPitcher, pitcherChargedForScoredRun } from "@/lib/compute/pitchingStats";
+import { outsOnPlateAppearance, pitcherChargedForScoredRun } from "@/lib/compute/pitchingStats";
 import { sortPasChronological } from "@/lib/compute/plateAppearanceOrder";
 import { REGULATION_INNINGS } from "@/lib/leagueConfig";
 import type { Game, PlateAppearance } from "@/lib/types";
@@ -98,7 +98,7 @@ export function suggestPitchingDecisions(
 
     if (defense === winner && current[winner]) {
       const idx = winnerPitcherIndex.get(current[winner]!);
-      if (idx != null) winnerPitchers[idx]!.outs += outsRecordedAgainstPitcher(pa.result);
+      if (idx != null) winnerPitchers[idx]!.outs += outsOnPlateAppearance(pa);
     }
   }
 

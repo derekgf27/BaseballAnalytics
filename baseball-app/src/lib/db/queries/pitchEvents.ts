@@ -1,6 +1,6 @@
 import { clampPitchCountBefore } from "@/lib/compute/pitchSequence";
-import type { PitchEvent, PitchEventDraft, PitchTrackerPitch } from "@/lib/types";
-import { PITCH_EVENT_COLUMNS, PITCH_TRACKER_COLUMNS } from "./columns";
+import type { PitchEvent, PitchEventDraft, PitchTrackerPitch, PlateAppearance } from "@/lib/types";
+import { PITCH_EVENT_COLUMNS, PITCH_TRACKER_COLUMNS, PLATE_APPEARANCE_COLUMNS } from "./columns";
 import { getSupabase } from "./client";
 import { fetchAllRows, fetchAllRowsByIds } from "./paginate";
 import { getPlateAppearancesByGame } from "./plateAppearances";
@@ -89,3 +89,52 @@ export async function insertPitchEventsForPa(paId: string, rows: PitchEventDraft
 }
 
 
+
+/** PA fields that follow from its pitch log (see `buildPitchLogForResult`). */
+export type PaPitchSummary = Pick<
+  PlateAppearance,
+  "pitches_seen" | "strikes_thrown" | "first_pitch_strike" | "count_balls" | "count_strikes"
+>;
+
+/**
+ * Replaces one PA's pitch log and its summary fields (pitches seen, strikes, first-pitch strike,
+ * final count). If the new rows cannot be inserted, the old rows are put back.
+ */
+export async function replacePitchLogForPa(
+  paId: string,
+  rows: PitchEventDraft[],
+  summary: PaPitchSummary
+): Promise<{ pa: PlateAppearance; events: PitchEvent[] }> {
+  const supabase = await getSupabase();
+  if (!supabase) throw new Error("Database not connected.");
+  const { data: old, error: readErr } = await supabase
+    .from("pitch_events")
+    .select("pitch_index, balls_before, strikes_before, outcome, pitch_type")
+    .eq("pa_id", paId);
+  if (readErr) throw new Error(readErr.message);
+
+  const { error: delErr } = await supabase.from("pitch_events").delete().eq("pa_id", paId);
+  if (delErr) throw new Error(delErr.message);
+
+  let events: PitchEvent[] = [];
+  if (rows.length > 0) {
+    const payload = pitchEventInsertRows(rows).map((r) => ({ pa_id: paId, ...r }));
+    const { data, error } = await supabase.from("pitch_events").insert(payload).select(PITCH_EVENT_COLUMNS);
+    if (error) {
+      if (old && old.length > 0) {
+        await supabase.from("pitch_events").insert(old.map((r) => ({ pa_id: paId, ...r })));
+      }
+      throw new Error(error.message);
+    }
+    events = ((data ?? []) as PitchEvent[]).sort((a, b) => a.pitch_index - b.pitch_index);
+  }
+
+  const { data: pa, error: upErr } = await supabase
+    .from("plate_appearances")
+    .update(summary)
+    .eq("id", paId)
+    .select(PLATE_APPEARANCE_COLUMNS)
+    .single();
+  if (upErr) throw new Error(upErr.message);
+  return { pa: pa as PlateAppearance, events };
+}

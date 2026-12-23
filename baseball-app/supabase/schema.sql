@@ -72,8 +72,9 @@ create table if not exists public.plate_appearances (
   outs int not null check (outs >= 0 and outs <= 2),
   base_state text not null check (char_length(base_state) = 3 and base_state ~ '^[01]{3}$'),
   score_diff int not null,
-  count_balls int not null check (count_balls >= 0 and count_balls <= 3),
-  count_strikes int not null check (count_strikes >= 0 and count_strikes <= 2),
+  -- Null = count unknown (imported games: the league feed has no real pitch data).
+  count_balls int check (count_balls >= 0 and count_balls <= 3),
+  count_strikes int check (count_strikes >= 0 and count_strikes <= 2),
   result text not null check (result in (
     'single', 'double', 'triple', 'hr', 'out', 'foul_out', 'bb', 'ibb', 'hbp', 'so', 'so_looking', 'sac', 'sac_fly', 'sac_bunt', 'other', 'gidp', 'fielders_choice', 'reached_on_error'
   )),
@@ -99,6 +100,8 @@ create table if not exists public.plate_appearances (
   inning_half text check (inning_half is null or inning_half in ('top', 'bottom')),
   hit_coord_x numeric(6, 2),
   hit_coord_y numeric(6, 2),
+  -- Outs made during the PA, runners included; null = count from the result.
+  outs_on_play smallint check (outs_on_play is null or outs_on_play between 0 and 4),
   notes text,
   created_at timestamptz default now()
 );

@@ -38,3 +38,8 @@ export function analystComparePlayersHref(params: {
   const q = sp.toString();
   return `/analyst/compare-players${q ? `?${q}` : ""}`;
 }
+
+/** Pitch logging for an imported game (results come from the official record). */
+export function analystGamePitchesHref(gameId: string): string {
+  return `/analyst/games/${encodeURIComponent(gameId)}/pitches`;
+}
